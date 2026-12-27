@@ -5,4 +5,8 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   base: './',
+  build: {
+    // Chrome MV3 only runs on modern Chromium — skip legacy transpilation overhead
+    target: 'esnext',
+  },
 })
