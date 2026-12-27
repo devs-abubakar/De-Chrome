@@ -1,3 +1,4 @@
+import { get, set } from 'idb-keyval'
 import { getChromeApi } from './inbox'
 import { getHostname } from './url'
 
@@ -29,25 +30,80 @@ export const BRAND_ICON_PRESETS: BrandIconPreset[] = [
   { key: 'telegram', label: 'Telegram', color: '#ffffff', bg: '#26A5E4', domains: ['web.telegram.org', 'telegram.org', 't.me'] },
 ]
 
+// O(1) lookup maps built once at module load instead of scanning arrays per render
+const PRESET_BY_KEY = new Map<string, BrandIconPreset>()
+const KEY_BY_DOMAIN = new Map<string, string>()
+
+for (const preset of BRAND_ICON_PRESETS) {
+  PRESET_BY_KEY.set(preset.key, preset)
+  for (const domain of preset.domains) {
+    KEY_BY_DOMAIN.set(domain, preset.key)
+  }
+}
+
 export function detectIconKey(url: string, explicitKey?: string): string | undefined {
   if (explicitKey) return explicitKey
   const host = getHostname(url).toLowerCase()
-  const match = BRAND_ICON_PRESETS.find((preset) =>
-    preset.domains.some((d) => host === d || host.endsWith(`.${d}`)),
-  )
-  return match?.key
+  const exact = KEY_BY_DOMAIN.get(host)
+  if (exact) return exact
+  // Check parent domain segments (e.g. "app.notion.so" -> "notion.so")
+  let dot = host.indexOf('.')
+  while (dot !== -1) {
+    const parent = host.slice(dot + 1)
+    const found = KEY_BY_DOMAIN.get(parent)
+    if (found) return found
+    dot = host.indexOf('.', dot + 1)
+  }
+  return undefined
 }
 
 export function getBrandPreset(key?: string): BrandIconPreset | undefined {
   if (!key) return undefined
-  return BRAND_ICON_PRESETS.find((p) => p.key === key)
+  return PRESET_BY_KEY.get(key)
+}
+
+const FAVICON_MEMO = new Map<string, string>()
+
+/** Frees in-memory base64 favicon strings when a tab stays hidden in the background. */
+export function evictFaviconMemo(): void {
+  FAVICON_MEMO.clear()
+}
+
+export async function migrateLegacyFavicon(
+  pageUrl: string,
+  size: number,
+  dataUrl: string,
+): Promise<void> {
+  const host = getHostname(pageUrl).toLowerCase()
+  const idbKey = `favicon:${host}:${size}`
+  try {
+    await set(idbKey, dataUrl)
+  } catch {
+    // Ignore
+  }
 }
 
 /**
- * Fetches Chrome MV3's local _favicon endpoint and returns a compact base64 data URL
- * so custom bookmark icons keep working offline after the first load.
+ * Fetches Chrome MV3's local _favicon endpoint and stores it in its own
+ * IndexedDB key (not inside the main Zustand JSON blob) so normal state
+ * updates never re-serialize base64 icon strings.
  */
 export async function fetchOfflineFavicon(pageUrl: string, size = 64): Promise<string | null> {
+  const host = getHostname(pageUrl).toLowerCase()
+  const idbKey = `favicon:${host}:${size}`
+  const memo = FAVICON_MEMO.get(idbKey)
+  if (memo) return memo
+
+  try {
+    const stored = await get<string>(idbKey)
+    if (stored) {
+      FAVICON_MEMO.set(idbKey, stored)
+      return stored
+    }
+  } catch {
+    // Fall through to live fetch
+  }
+
   const getURL = getChromeApi()?.runtime?.getURL
   if (!getURL) return null
   try {
@@ -58,12 +114,17 @@ export async function fetchOfflineFavicon(pageUrl: string, size = 64): Promise<s
     if (!res.ok) return null
     const blob = await res.blob()
     if (!blob.size) return null
-    return await new Promise<string | null>((resolve) => {
+    const dataUrl = await new Promise<string | null>((resolve) => {
       const reader = new FileReader()
       reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null)
       reader.onerror = () => resolve(null)
       reader.readAsDataURL(blob)
     })
+    if (dataUrl) {
+      FAVICON_MEMO.set(idbKey, dataUrl)
+      void set(idbKey, dataUrl).catch(() => {})
+    }
+    return dataUrl
   } catch {
     return null
   }

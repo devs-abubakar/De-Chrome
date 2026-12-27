@@ -35,20 +35,56 @@ export type GlassMode = 'auto' | 'light' | 'dark'
 export type SearchEngine = 'google' | 'duckduckgo' | 'brave'
 export type WallpaperKind = 'image' | 'video'
 
+export type ColorSchemeVariant =
+  | 'tonal-spot'
+  | 'content'
+  | 'fidelity'
+  | 'vibrant'
+  | 'neutral'
+  | 'monochrome'
+  | 'expressive'
+
+export interface ExtractedPalette {
+  surfaceArgb: number
+  accentArgb: number
+  luminance: number
+  isMonochrome: boolean
+}
+
 export interface ThemeTokens {
   mode: 'light' | 'dark'
   sourceHex: string
-  accentHex: string
+  // Core Material 3 / Ambxst semantic roles
+  primaryHex: string
+  onPrimaryHex: string
+  primaryContainer: string
+  onPrimaryContainer: string
+  secondaryHex: string
+  secondaryContainer: string
+  onSecondaryContainer: string
+  tertiaryHex: string
+  tertiaryContainer: string
+  onTertiaryContainer: string
+  errorHex: string
+  onErrorHex: string
+  errorContainer: string
+  onErrorContainer: string
+  outline: string
+  outlineVariant: string
+  // Elevated glass surfaces
   surfaceGlass: string
   surfaceSolid: string
   surfaceCard: string
   surfaceCardHover: string
   surfaceInput: string
+  hoverOverlay: string
   borderGlass: string
   borderSubtle: string
   highlightInset: string
   textPrimary: string
   textMuted: string
+  // Compatibility aliases & widgets
+  accentHex: string
   accentSoft: string
   accentText: string
   dangerSoft: string
@@ -69,14 +105,19 @@ export interface ProfileSettings {
   wallpaperKind: WallpaperKind
   wallpaperPaused: boolean
   customWallpaperKey: string | null
+  wallpaperPosterKey: string | null
+  lowRamMode: boolean
   autoTheme: boolean
   glassMode: GlassMode
+  colorScheme: ColorSchemeVariant
+  tintedDockIcons: boolean
   manualAccent: string
   tintStrength: number // 0 to 1
   showSearch: boolean
   showSearchWordmark: boolean
   searchEngine: SearchEngine
   tasksPinned: boolean
+  bookmarksExpanded: boolean
   showCompletedTasks: boolean
   use24Hour: boolean
   tasksOffset: PanelOffset

@@ -1,45 +1,28 @@
-import type { ComponentType } from 'react'
-import {
-  SiDiscord,
-  SiFigma,
-  SiGithub,
-  SiGmail,
-  SiGooglecalendar,
-  SiGoogledrive,
-  SiLinear,
-  SiMdnwebdocs,
-  SiNotion,
-  SiReddit,
-  SiSpotify,
-  SiStackoverflow,
-  SiTelegram,
-  SiVercel,
-  SiWikipedia,
-  SiX,
-  SiYoutube,
-} from '@icons-pack/react-simple-icons'
-import { detectIconKey, getBrandPreset, getMonogram } from '../lib/favicons'
+import { useEffect, useState } from 'react'
+import { BRAND_ICON_PATHS } from '../lib/brandIcons'
+import { detectIconKey, fetchOfflineFavicon, getBrandPreset, getMonogram } from '../lib/favicons'
 
-type SimpleIconComponent = ComponentType<{ size?: number | string; color?: string; className?: string }>
+interface BrandSvgProps {
+  path: string
+  color: string
+  size?: number | string
+  className?: string
+}
 
-const ICON_MAP: Record<string, SimpleIconComponent> = {
-  gmail: SiGmail,
-  gcalendar: SiGooglecalendar,
-  gdrive: SiGoogledrive,
-  youtube: SiYoutube,
-  notion: SiNotion,
-  github: SiGithub,
-  figma: SiFigma,
-  spotify: SiSpotify,
-  stackoverflow: SiStackoverflow,
-  wikipedia: SiWikipedia,
-  mdn: SiMdnwebdocs,
-  x: SiX,
-  reddit: SiReddit,
-  discord: SiDiscord,
-  linear: SiLinear,
-  vercel: SiVercel,
-  telegram: SiTelegram,
+function BrandSvg({ path, color, size, className }: BrandSvgProps) {
+  return (
+    <svg
+      role="img"
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill={color}
+      className={className}
+      aria-hidden="true"
+    >
+      <path d={path} />
+    </svg>
+  )
 }
 
 interface SiteIconProps {
@@ -48,37 +31,98 @@ interface SiteIconProps {
   iconKey?: string
   cachedFavicon?: string
   variant: 'row' | 'dock'
+  tinted?: boolean
 }
 
-export function SiteIcon({ title, url, iconKey, cachedFavicon, variant }: SiteIconProps) {
+export function SiteIcon({
+  title,
+  url,
+  iconKey,
+  cachedFavicon,
+  variant,
+  tinted = false,
+}: SiteIconProps) {
   const resolvedKey = detectIconKey(url, iconKey)
   const preset = getBrandPreset(resolvedKey)
-  const IconComp = resolvedKey ? ICON_MAP[resolvedKey] : undefined
+  const svgPath = resolvedKey ? BRAND_ICON_PATHS[resolvedKey] : undefined
+  const [idbFavicon, setIdbFavicon] = useState<string | null>(null)
+  const effectiveFavicon = cachedFavicon || idbFavicon
+
+  // Load custom favicon lazily from its dedicated IDB key when no bundled brand icon matches
+  useEffect(() => {
+    if (svgPath || cachedFavicon) return
+    let cancelled = false
+    const size = variant === 'dock' ? 64 : 32
+    void fetchOfflineFavicon(url, size).then((data) => {
+      if (!cancelled && data) setIdbFavicon(data)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [svgPath, cachedFavicon, url, variant])
 
   if (variant === 'dock') {
-    if (IconComp && preset) {
+    if (svgPath && preset) {
+      if (tinted) {
+        return (
+          <div
+            className="flex h-full w-full items-center justify-center rounded-[22%] border transition-colors"
+            style={{
+              backgroundColor: 'var(--primary-container)',
+              borderColor: 'var(--outline-variant)',
+              boxShadow: '0 6px 16px -6px var(--shadow-tint)',
+            }}
+          >
+            <BrandSvg
+              path={svgPath}
+              color="var(--on-primary-container)"
+              className="h-[56%] w-[56%]"
+            />
+          </div>
+        )
+      }
       return (
         <div
-          className="flex h-full w-full items-center justify-center rounded-[22%] shadow-[0_6px_16px_-6px_rgba(0,0,0,0.28)] ring-1 ring-black/5"
-          style={{ backgroundColor: preset.bg ?? '#ffffff' }}
+          className="flex h-full w-full items-center justify-center rounded-[22%] ring-1 ring-black/5"
+          style={{
+            backgroundColor: preset.bg ?? '#ffffff',
+            boxShadow: '0 6px 16px -6px var(--shadow-tint)',
+          }}
         >
-          <IconComp size="100%" color={preset.color} className="h-[56%] w-[56%]" />
+          <BrandSvg path={svgPath} color={preset.color} className="h-[56%] w-[56%]" />
         </div>
       )
     }
 
-    if (cachedFavicon) {
+    if (effectiveFavicon) {
       return (
-        <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-[22%] bg-white/95 shadow-[0_6px_16px_-6px_rgba(0,0,0,0.28)] ring-1 ring-black/5">
-          <img src={cachedFavicon} alt="" className="h-[62%] w-[62%] object-contain" draggable={false} />
+        <div
+          className="flex h-full w-full items-center justify-center overflow-hidden rounded-[22%] border"
+          style={{
+            backgroundColor: tinted ? 'var(--primary-container)' : 'var(--surface-solid)',
+            borderColor: 'var(--outline-variant)',
+            boxShadow: '0 6px 16px -6px var(--shadow-tint)',
+          }}
+        >
+          <img
+            src={effectiveFavicon}
+            alt=""
+            className={`h-[62%] w-[62%] object-contain ${tinted ? 'grayscale contrast-125' : ''}`}
+            draggable={false}
+          />
         </div>
       )
     }
 
     return (
       <div
-        className="flex h-full w-full items-center justify-center rounded-[22%] text-base font-semibold shadow-[0_6px_16px_-6px_rgba(0,0,0,0.28)] ring-1 ring-black/5"
-        style={{ backgroundColor: 'var(--surface-card-hover)', color: 'var(--text-primary)' }}
+        className="flex h-full w-full items-center justify-center rounded-[22%] border text-base font-semibold"
+        style={{
+          backgroundColor: tinted ? 'var(--primary-container)' : 'var(--surface-card-hover)',
+          color: tinted ? 'var(--on-primary-container)' : 'var(--text-primary)',
+          borderColor: 'var(--outline-variant)',
+          boxShadow: '0 6px 16px -6px var(--shadow-tint)',
+        }}
       >
         {getMonogram(title, url)}
       </div>
@@ -86,8 +130,12 @@ export function SiteIcon({ title, url, iconKey, cachedFavicon, variant }: SiteIc
   }
 
   // Row variant for Bookmarks panel
-  if (IconComp && preset) {
-    const needsDarkBg = preset.key === 'mdn' || preset.key === 'x' || preset.key === 'linear' || preset.key === 'vercel'
+  if (svgPath && preset) {
+    const needsDarkBg =
+      preset.key === 'mdn' ||
+      preset.key === 'x' ||
+      preset.key === 'linear' ||
+      preset.key === 'vercel'
     return (
       <span
         className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px]"
@@ -99,15 +147,15 @@ export function SiteIcon({ title, url, iconKey, cachedFavicon, variant }: SiteIc
               : undefined
         }
       >
-        <IconComp size={needsDarkBg ? 12 : 16} color={preset.color} />
+        <BrandSvg path={svgPath} color={preset.color} size={needsDarkBg ? 12 : 16} />
       </span>
     )
   }
 
-  if (cachedFavicon) {
+  if (effectiveFavicon) {
     return (
       <img
-        src={cachedFavicon}
+        src={effectiveFavicon}
         alt=""
         className="h-4 w-4 shrink-0 rounded-[4px] object-contain"
         draggable={false}
@@ -118,7 +166,7 @@ export function SiteIcon({ title, url, iconKey, cachedFavicon, variant }: SiteIc
   return (
     <span
       className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-[10px] font-semibold"
-      style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-text)' }}
+      style={{ backgroundColor: 'var(--primary-container)', color: 'var(--on-primary-container)' }}
     >
       {getMonogram(title, url)}
     </span>

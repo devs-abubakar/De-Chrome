@@ -7,14 +7,16 @@ export function SearchCenter() {
   const showSearch = useDashboardStore((s) => s.settings.showSearch)
   const showWordmark = useDashboardStore((s) => s.settings.showSearchWordmark)
   const searchEngine = useDashboardStore((s) => s.settings.searchEngine)
-  const bookmarks = useDashboardStore((s) => s.bookmarks)
-  const tasks = useDashboardStore((s) => s.tasks)
 
   const inputRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
 
-  // Global keyboard shortcuts: '/' or Ctrl+K / Cmd+K focuses search; Escape clears & blurs.
+  // Only subscribe to lists when actively searching so edits never re-render idle search
+  const activeQuery = focused ? query.trim().toLowerCase() : ''
+  const bookmarks = useDashboardStore((s) => (activeQuery ? s.bookmarks : null))
+  const tasks = useDashboardStore((s) => (activeQuery ? s.tasks : null))
+
   useEffect(() => {
     if (!showSearch) return
     const onKeyDown = (e: KeyboardEvent) => {
@@ -43,20 +45,25 @@ export function SearchCenter() {
   }, [showSearch])
 
   const matches = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q || looksLikeUrl(q)) return { bookmarks: [], tasks: [] }
+    if (!activeQuery || !bookmarks || !tasks || looksLikeUrl(activeQuery)) {
+      return { bookmarks: [], tasks: [] }
+    }
     return {
       bookmarks: bookmarks
-        .filter((b) => b.title.toLowerCase().includes(q) || b.url.toLowerCase().includes(q))
+        .filter(
+          (b) =>
+            b.title.toLowerCase().includes(activeQuery) ||
+            b.url.toLowerCase().includes(activeQuery),
+        )
         .slice(0, 4),
-      tasks: tasks.filter((t) => t.title.toLowerCase().includes(q)).slice(0, 3),
+      tasks: tasks.filter((t) => t.title.toLowerCase().includes(activeQuery)).slice(0, 3),
     }
-  }, [query, bookmarks, tasks])
+  }, [activeQuery, bookmarks, tasks])
 
   if (!showSearch) return null
 
   const hasLocalMatches = matches.bookmarks.length > 0 || matches.tasks.length > 0
-  const showDropdown = focused && query.trim().length > 0 && hasLocalMatches
+  const showDropdown = activeQuery.length > 0 && hasLocalMatches
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -78,10 +85,10 @@ export function SearchCenter() {
     <div className="relative flex w-full max-w-[440px] flex-col items-center gap-4">
       {showWordmark && (
         <h1
-          className="select-none text-5xl font-semibold tracking-[-0.04em] sm:text-6xl"
+          className="select-none rounded-2xl px-4 py-1 text-5xl font-semibold tracking-[-0.04em] sm:text-6xl"
           style={{
             color: 'var(--wordmark-color)',
-            textShadow: '0 6px 26px rgba(0, 0, 0, 0.34)',
+            textShadow: '0 4px 20px var(--shadow-tint)',
           }}
         >
           {SEARCH_ENGINE_LABELS[searchEngine]}
@@ -92,11 +99,15 @@ export function SearchCenter() {
         <div
           className="glass-panel flex items-center gap-2.5 rounded-full px-4 py-3"
           style={{
-            backgroundColor: 'rgba(28, 28, 32, 0.56)',
-            borderColor: 'rgba(255, 255, 255, 0.24)',
+            borderColor: focused ? 'var(--primary)' : 'var(--border-glass)',
           }}
         >
-          <MagnifyingGlass size={18} weight="bold" className="shrink-0 text-white/80" />
+          <MagnifyingGlass
+            size={18}
+            weight="bold"
+            className="shrink-0"
+            style={{ color: 'var(--text-muted)' }}
+          />
           <input
             ref={inputRef}
             type="text"
@@ -114,18 +125,30 @@ export function SearchCenter() {
             }}
             placeholder={`Search ${SEARCH_ENGINE_LABELS[searchEngine]} or type a URL`}
             aria-label="Search or enter URL"
-            className="w-full border-0 bg-transparent text-sm text-white placeholder:text-white/65 focus:outline-none"
+            className="w-full border-0 bg-transparent text-sm focus:outline-none"
+            style={{ color: 'var(--text-primary)' }}
           />
           {query.trim() ? (
             <button
               type="submit"
               aria-label="Submit search"
-              className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25 active:scale-95"
+              className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full transition active:scale-95"
+              style={{
+                backgroundColor: 'var(--primary)',
+                color: 'var(--on-primary)',
+              }}
             >
               <ArrowSquareOut size={13} weight="bold" />
             </button>
           ) : (
-            <kbd className="hidden shrink-0 rounded-md border border-white/20 bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-white/75 sm:inline-block">
+            <kbd
+              className="hidden shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-medium sm:inline-block"
+              style={{
+                borderColor: 'var(--outline-variant)',
+                backgroundColor: 'var(--primary-container)',
+                color: 'var(--on-primary-container)',
+              }}
+            >
               /
             </kbd>
           )}

@@ -1,14 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import * as Popover from '@radix-ui/react-popover'
-import {
-  AnimatePresence,
-  Reorder,
-  motion,
-  useMotionValue,
-  useSpring,
-  useTransform,
-  type MotionValue,
-} from 'motion/react'
 import { PencilSimple, Plus, Trash, X } from '@phosphor-icons/react'
 import { BRAND_ICON_PRESETS, detectIconKey, fetchOfflineFavicon } from '../lib/favicons'
 import { normalizeUrl } from '../lib/url'
@@ -20,139 +11,14 @@ import { Select } from './ui/Select'
 const MAX_BASE_SIZE = 44
 const MIN_BASE_SIZE = 28
 const DOCK_GAP = 10
-const DISTANCE_RANGE = 135
-const SPRING_CONFIG = { mass: 0.14, stiffness: 260, damping: 20 }
+const MAGNIFICATION_RATIO = 1.58
+const DEFAULT_DISTANCE = 140
+const DRAG_THRESHOLD_PX = 6
 
 const ICON_OPTIONS = [
   { value: 'auto', label: 'Auto-detect' },
   ...BRAND_ICON_PRESETS.map((p) => ({ value: p.key, label: p.label })),
 ]
-
-interface DockSlotProps {
-  mouseX: MotionValue<number>
-  baseSize: number
-  label: string
-  children: React.ReactNode
-  href?: string
-  onClick?: (e: React.MouseEvent) => void
-  onContextMenu?: (e: React.MouseEvent) => void
-  ariaLabel?: string
-}
-
-/**
- * Adapted from Magic UI's Dock / DockIcon pattern.
- * Tracks cursor distance via motion values so magnification and floating
- * bottom shadow run smoothly outside React state.
- */
-function DockSlot({
-  mouseX,
-  baseSize,
-  label,
-  children,
-  href,
-  onClick,
-  onContextMenu,
-  ariaLabel,
-}: DockSlotProps) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [hovered, setHovered] = useState(false)
-  const magnifiedSize = Math.round(baseSize * 1.56)
-
-  const distance = useTransform(mouseX, (val) => {
-    const bounds = ref.current?.getBoundingClientRect() ?? { x: 0, width: 0 }
-    return val - bounds.x - bounds.width / 2
-  })
-
-  const sizeSync = useTransform(
-    distance,
-    [-DISTANCE_RANGE, 0, DISTANCE_RANGE],
-    [baseSize, magnifiedSize, baseSize],
-  )
-  const size = useSpring(sizeSync, SPRING_CONFIG)
-
-  const liftSync = useTransform(distance, [-DISTANCE_RANGE, 0, DISTANCE_RANGE], [0, -8, 0])
-  const y = useSpring(liftSync, SPRING_CONFIG)
-
-  // Deepen the soft ambient darkness beneath the icon as it lifts on hover
-  const shadowOpacitySync = useTransform(
-    distance,
-    [-DISTANCE_RANGE, 0, DISTANCE_RANGE],
-    [0, 0.58, 0],
-  )
-  const shadowOpacity = useSpring(shadowOpacitySync, SPRING_CONFIG)
-
-  const shadowScaleSync = useTransform(
-    distance,
-    [-DISTANCE_RANGE, 0, DISTANCE_RANGE],
-    [0.5, 1.15, 0.5],
-  )
-  const shadowScale = useSpring(shadowScaleSync, SPRING_CONFIG)
-
-  const inner = (
-    <motion.div
-      ref={ref}
-      style={{ width: size, height: size, y }}
-      className="relative flex shrink-0 items-center justify-center will-change-transform"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onContextMenu={onContextMenu}
-    >
-      <AnimatePresence>
-        {hovered && (
-          <motion.span
-            initial={{ opacity: 0, y: 6, scale: 0.94 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 4, scale: 0.94 }}
-            transition={{ duration: 0.14 }}
-            className="glass-solid pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            {label}
-          </motion.span>
-        )}
-      </AnimatePresence>
-
-      {/* Dynamic floating shadow directly underneath the hovered icon */}
-      <motion.span
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-2.5 left-1/2 h-2.5 w-[82%] -translate-x-1/2 rounded-full blur-[5px]"
-        style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.85)',
-          opacity: shadowOpacity,
-          scaleX: shadowScale,
-        }}
-      />
-
-      <div className="relative z-10 h-full w-full">{children}</div>
-    </motion.div>
-  )
-
-  if (href) {
-    return (
-      <a
-        href={href}
-        onClick={onClick}
-        aria-label={ariaLabel ?? label}
-        draggable={false}
-        className="shrink-0 rounded-xl outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-        onContextMenu={onContextMenu}
-      >
-        {inner}
-      </a>
-    )
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={ariaLabel ?? label}
-      className="shrink-0 cursor-pointer rounded-xl border-0 bg-transparent p-0 outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-    >
-      {inner}
-    </button>
-  )
-}
 
 interface DockFormState {
   id: string | null
@@ -162,30 +28,44 @@ interface DockFormState {
 }
 
 function computeBaseSize(itemCount: number, viewportWidth: number): number {
-  // Reserve symmetric space for left/right grid columns so the dock stays dead-center
   const maxDockWidth =
-    viewportWidth >= 768 ? Math.max(260, viewportWidth - 548) : Math.max(240, viewportWidth - 40)
-  const slots = itemCount + 1 // +1 for the Add button
-  const innerBudget = maxDockWidth - 44 - slots * DOCK_GAP
+    viewportWidth >= 768 ? Math.max(260, viewportWidth - 610) : Math.max(240, viewportWidth - 40)
+  const slots = itemCount + 1
+  const innerBudget = maxDockWidth - 48 - slots * DOCK_GAP
   const fit = Math.floor(innerBudget / Math.max(1, slots))
   return Math.max(MIN_BASE_SIZE, Math.min(MAX_BASE_SIZE, fit))
 }
 
+/**
+ * Pure-CSS port of Magic UI's Dock with macOS-grade live pointer reordering:
+ * - Grows real icon boxes (`--dock-size`) so neighbors part cleanly without overlapping.
+ * - Pointer-capture reordering slides neighboring icons out of the way in real time
+ *   with zero browser drag ghosts and zero accidental click navigation after drop.
+ */
 export function Dock() {
   const dockItems = useDashboardStore((s) => s.dockItems)
+  const tintedDockIcons = useDashboardStore((s) => s.settings.tintedDockIcons)
   const addDockItem = useDashboardStore((s) => s.addDockItem)
   const updateDockItem = useDashboardStore((s) => s.updateDockItem)
   const deleteDockItem = useDashboardStore((s) => s.deleteDockItem)
   const setDockItems = useDashboardStore((s) => s.setDockItems)
 
-  const mouseX = useMotionValue(Infinity)
-  const isReorderingRef = useRef(false)
+  const navRef = useRef<HTMLElement>(null)
+  const itemsWrapRef = useRef<HTMLDivElement>(null)
+  const moveRafRef = useRef<number | null>(null)
+  const pointerXRef = useRef<number>(Infinity)
+  const restingCentersRef = useRef<number[] | null>(null)
+  const isDraggingRef = useRef(false)
+  const suppressClickRef = useRef(false)
+
   const [popoverOpen, setPopoverOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<DockItem | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [viewportWidth, setViewportWidth] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth : 1280,
-  )
+  const [metrics, setMetrics] = useState(() => {
+    const w = typeof window !== 'undefined' ? window.innerWidth : 1280
+    const maxDockWidth = w >= 768 ? Math.max(260, w - 560) : Math.max(240, w - 40)
+    return { width: w, maxDockWidth }
+  })
   const [form, setForm] = useState<DockFormState>({
     id: null,
     title: '',
@@ -193,17 +73,242 @@ export function Dock() {
     iconKey: 'auto',
   })
 
+  const baseSize = computeBaseSize(dockItems.length, metrics.width)
+  const magnifiedSize = Math.round(baseSize * MAGNIFICATION_RATIO)
+  const dockHeight = Math.max(52, baseSize + 20)
+  const maxDockWidth = metrics.maxDockWidth
+  const needsScroll = (dockItems.length + 1) * (baseSize + DOCK_GAP) + 48 > maxDockWidth
+
+  const resetMagnification = useCallback(() => {
+    pointerXRef.current = Infinity
+    restingCentersRef.current = null
+    const nav = navRef.current
+    if (!nav) return
+    const slots = nav.querySelectorAll<HTMLElement>('.dock-slot')
+    for (const slot of slots) {
+      slot.style.setProperty('--dock-size', `${baseSize}px`)
+      slot.style.setProperty('--dock-lift', '0px')
+      slot.style.setProperty('--dock-shadow-opacity', '0')
+      slot.style.setProperty('--dock-shadow-scale', '0.55')
+    }
+  }, [baseSize])
+
   useEffect(() => {
-    const onResize = () => setViewportWidth(window.innerWidth)
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
+    resetMagnification()
+  }, [resetMagnification, dockItems.length])
+
+  useEffect(() => {
+    let rafId: number | null = null
+    const onResize = () => {
+      if (rafId !== null) return
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null
+        restingCentersRef.current = null
+        const w = window.innerWidth
+        const maxDockWidth = w >= 768 ? Math.max(260, w - 560) : Math.max(240, w - 40)
+        setMetrics((prev) =>
+          prev.maxDockWidth === maxDockWidth && prev.width === w
+            ? prev
+            : { width: w, maxDockWidth },
+        )
+      })
+    }
+    window.addEventListener('resize', onResize, { passive: true })
+    return () => {
+      window.removeEventListener('resize', onResize)
+      if (rafId !== null) window.cancelAnimationFrame(rafId)
+      if (moveRafRef.current !== null) window.cancelAnimationFrame(moveRafRef.current)
+    }
   }, [])
 
-  const baseSize = computeBaseSize(dockItems.length, viewportWidth)
-  const dockHeight = Math.max(52, baseSize + 20)
-  const maxDockWidth =
-    viewportWidth >= 768 ? Math.max(260, viewportWidth - 548) : Math.max(240, viewportWidth - 40)
-  const needsScroll = (dockItems.length + 1) * (baseSize + DOCK_GAP) + 44 > maxDockWidth
+  const snapshotRestingCenters = (nav: HTMLElement) => {
+    const navRect = nav.getBoundingClientRect()
+    const navCenter = navRect.left + navRect.width / 2
+    const slots = nav.querySelectorAll<HTMLElement>('.dock-slot')
+    const centers: number[] = []
+    for (const slot of slots) {
+      const r = slot.getBoundingClientRect()
+      centers.push(r.left + r.width / 2 - navCenter)
+    }
+    restingCentersRef.current = centers
+  }
+
+  const applyMagnification = () => {
+    moveRafRef.current = null
+    const nav = navRef.current
+    if (!nav || isDraggingRef.current) return
+    const px = pointerXRef.current
+    if (!Number.isFinite(px)) {
+      resetMagnification()
+      return
+    }
+    if (!restingCentersRef.current) {
+      snapshotRestingCenters(nav)
+    }
+    const navRect = nav.getBoundingClientRect()
+    const relPointerX = px - (navRect.left + navRect.width / 2)
+    const slots = nav.querySelectorAll<HTMLElement>('.dock-slot')
+    const centers = restingCentersRef.current ?? []
+
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i]
+      const restingOffset = centers[i] ?? 0
+      const dist = Math.abs(relPointerX - restingOffset)
+      const t = Math.max(0, 1 - dist / DEFAULT_DISTANCE)
+      const intensity = t * t * (3 - 2 * t)
+      const size = baseSize + (magnifiedSize - baseSize) * intensity
+      slot.style.setProperty('--dock-size', `${size.toFixed(1)}px`)
+      slot.style.setProperty('--dock-lift', `${(-intensity * 6).toFixed(1)}px`)
+      slot.style.setProperty('--dock-shadow-opacity', (intensity * 0.62).toFixed(3))
+      slot.style.setProperty('--dock-shadow-scale', (0.55 + intensity * 0.6).toFixed(3))
+    }
+  }
+
+  const handlePointerEnter = (e: React.PointerEvent<HTMLElement>) => {
+    if (isDraggingRef.current || e.pointerType === 'touch') return
+    const nav = navRef.current
+    if (nav && !restingCentersRef.current) {
+      snapshotRestingCenters(nav)
+    }
+    pointerXRef.current = e.clientX
+    if (moveRafRef.current === null) {
+      moveRafRef.current = window.requestAnimationFrame(applyMagnification)
+    }
+  }
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (isDraggingRef.current || e.pointerType === 'touch') return
+    pointerXRef.current = e.clientX
+    if (moveRafRef.current === null) {
+      moveRafRef.current = window.requestAnimationFrame(applyMagnification)
+    }
+  }
+
+  /**
+   * Live pointer-capture reordering: slides neighbors smoothly out of the way
+   * as the dragged icon moves, committing the new order once on pointerup.
+   */
+  const handleItemPointerDown = (fromIdx: number, e: React.PointerEvent<HTMLAnchorElement>) => {
+    if (e.button !== 0 || dockItems.length < 2) return
+    const wrap = itemsWrapRef.current
+    if (!wrap) return
+
+    const anchor = e.currentTarget
+    const pointerId = e.pointerId
+    const startX = e.clientX
+    const startY = e.clientY
+    const items = Array.from(wrap.querySelectorAll<HTMLElement>('.dock-reorder-item'))
+    if (items.length !== dockItems.length) return
+
+    const step = baseSize + DOCK_GAP
+    let centers: number[] = []
+    let activeDrag = false
+    let targetIdx = fromIdx
+
+    const cleanupVisuals = () => {
+      for (const el of items) {
+        el.style.transform = ''
+        el.removeAttribute('data-dragging')
+        el.removeAttribute('data-reordering')
+        const slot = el.querySelector<HTMLElement>('.dock-slot')
+        if (slot) {
+          slot.style.setProperty('--dock-shadow-opacity', '0')
+          slot.style.setProperty('--dock-shadow-scale', '0.55')
+        }
+      }
+    }
+
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return
+      const dx = ev.clientX - startX
+      const dy = ev.clientY - startY
+
+      if (!activeDrag) {
+        if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return
+        activeDrag = true
+        isDraggingRef.current = true
+        resetMagnification()
+        try {
+          anchor.setPointerCapture(pointerId)
+        } catch {
+          // Ignore if pointer already released
+        }
+        // Measure resting centers immediately before applying transforms
+        centers = items.map((el) => {
+          const r = el.getBoundingClientRect()
+          return r.left + r.width / 2
+        })
+        anchor.setAttribute('data-dragging', 'true')
+        const draggedSlot = anchor.querySelector<HTMLElement>('.dock-slot')
+        if (draggedSlot) {
+          draggedSlot.style.setProperty('--dock-size', `${baseSize}px`)
+          draggedSlot.style.setProperty('--dock-lift', '0px')
+          draggedSlot.style.setProperty('--dock-shadow-opacity', '0.68')
+          draggedSlot.style.setProperty('--dock-shadow-scale', '1.15')
+        }
+        for (let i = 0; i < items.length; i++) {
+          if (i !== fromIdx) items[i].setAttribute('data-reordering', 'true')
+        }
+      }
+
+      ev.preventDefault()
+      const liftY = Math.max(-22, Math.min(8, dy * 0.45))
+      anchor.style.transform = `translate3d(${dx.toFixed(1)}px, ${liftY.toFixed(1)}px, 0) scale(1.16)`
+
+      const currentCenter = (centers[fromIdx] ?? startX) + dx
+      let nextTarget = fromIdx
+      if (dx > 0) {
+        for (let i = fromIdx + 1; i < centers.length; i++) {
+          if (currentCenter >= centers[i]) nextTarget = i
+        }
+      } else {
+        for (let i = fromIdx - 1; i >= 0; i--) {
+          if (currentCenter <= centers[i]) nextTarget = i
+        }
+      }
+      targetIdx = nextTarget
+
+      for (let i = 0; i < items.length; i++) {
+        if (i === fromIdx) continue
+        let shift = 0
+        if (fromIdx < targetIdx && i > fromIdx && i <= targetIdx) {
+          shift = -step
+        } else if (fromIdx > targetIdx && i >= targetIdx && i < fromIdx) {
+          shift = step
+        }
+        items[i].style.transform = shift === 0 ? '' : `translate3d(${shift}px, 0, 0)`
+      }
+    }
+
+    const onUp = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+
+      if (!activeDrag) return
+      isDraggingRef.current = false
+      suppressClickRef.current = true
+      window.setTimeout(() => {
+        suppressClickRef.current = false
+      }, 120)
+
+      const finalTarget = targetIdx
+      cleanupVisuals()
+      restingCentersRef.current = null
+
+      if (finalTarget !== fromIdx) {
+        const next = [...dockItems]
+        const [moved] = next.splice(fromIdx, 1)
+        next.splice(finalTarget, 0, moved)
+        setDockItems(next)
+      }
+    }
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+  }
 
   const openAdd = () => {
     setEditingItem(null)
@@ -240,18 +345,10 @@ export function Dock() {
         url: normalized,
         iconKey: detected,
       })
-      if (!detected) {
-        void fetchOfflineFavicon(normalized, 64).then((data) => {
-          if (data) updateDockItem(form.id!, { cachedFavicon: data })
-        })
-      }
+      if (!detected) void fetchOfflineFavicon(normalized, 64)
     } else {
-      const id = addDockItem(form.title, normalized, detected)
-      if (!detected) {
-        void fetchOfflineFavicon(normalized, 64).then((data) => {
-          if (data) updateDockItem(id, { cachedFavicon: data })
-        })
-      }
+      addDockItem(form.title, normalized, detected)
+      if (!detected) void fetchOfflineFavicon(normalized, 64)
     }
     setPopoverOpen(false)
     setError(null)
@@ -268,87 +365,92 @@ export function Dock() {
     <div className="flex flex-col items-center">
       <Popover.Root open={popoverOpen} onOpenChange={setPopoverOpen}>
         <Popover.Anchor asChild>
-          <motion.nav
+          <nav
+            ref={navRef}
             aria-label="Favorite apps dock"
-            onMouseMove={(e) => {
-              if (!isReorderingRef.current) mouseX.set(e.pageX)
-            }}
-            onMouseLeave={() => mouseX.set(Infinity)}
+            onPointerEnter={handlePointerEnter}
+            onPointerMove={handlePointerMove}
+            onPointerLeave={resetMagnification}
             style={{ height: dockHeight, maxWidth: maxDockWidth }}
-            className="glass-panel flex items-end gap-2.5 overflow-visible rounded-2xl px-3 pb-2.5"
+            className="glass-panel dock-nav rounded-2xl"
           >
-            <Reorder.Group
-              axis="x"
-              values={dockItems}
-              onReorder={setDockItems}
-              className={`m-0 flex min-w-0 list-none items-end gap-2.5 p-0 ${
+            <div
+              ref={itemsWrapRef}
+              className={`flex min-w-0 items-end gap-2.5 ${
                 needsScroll ? 'glass-scroll overflow-x-auto pb-0.5' : 'overflow-visible'
               }`}
             >
-              {dockItems.map((item) => (
-                <Reorder.Item
+              {dockItems.map((item, idx) => (
+                <a
                   key={item.id}
-                  value={item}
-                  onDragStart={() => {
-                    isReorderingRef.current = true
-                    mouseX.set(Infinity)
+                  href={item.url}
+                  draggable={false}
+                  aria-label={item.title}
+                  onPointerDown={(e) => handleItemPointerDown(idx, e)}
+                  onClick={(e) => {
+                    if (suppressClickRef.current) e.preventDefault()
                   }}
-                  onDragEnd={() => {
-                    window.setTimeout(() => {
-                      isReorderingRef.current = false
-                    }, 90)
-                  }}
-                  className="flex shrink-0 items-end"
+                  onContextMenu={(e) => openEdit(item, e)}
+                  className="dock-item-wrap dock-reorder-item relative shrink-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                 >
-                  <DockSlot
-                    mouseX={mouseX}
-                    baseSize={baseSize}
-                    label={item.title}
-                    href={item.url}
-                    onClick={(e) => {
-                      if (isReorderingRef.current) e.preventDefault()
-                    }}
-                    onContextMenu={(e) => openEdit(item, e)}
-                  >
-                    <SiteIcon
-                      title={item.title}
-                      url={item.url}
-                      iconKey={item.iconKey}
-                      cachedFavicon={item.cachedFavicon}
-                      variant="dock"
-                    />
-                  </DockSlot>
-                </Reorder.Item>
+                  <div className="dock-slot">
+                    <span
+                      className="dock-tooltip glass-solid rounded-lg px-2.5 py-1 text-[11px] font-medium"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      {item.title}
+                    </span>
+                    <span className="dock-slot-shadow" aria-hidden="true" />
+                    <div className="relative z-10 h-full w-full transition-transform active:scale-95">
+                      <SiteIcon
+                        title={item.title}
+                        url={item.url}
+                        iconKey={item.iconKey}
+                        cachedFavicon={item.cachedFavicon}
+                        variant="dock"
+                        tinted={tintedDockIcons}
+                      />
+                    </div>
+                  </div>
+                </a>
               ))}
-            </Reorder.Group>
+            </div>
 
             {dockItems.length > 0 && (
               <div
                 className="mb-2 h-7 w-px shrink-0"
-                style={{ backgroundColor: 'var(--border-subtle)' }}
+                style={{ backgroundColor: 'var(--outline-variant)' }}
                 aria-hidden="true"
               />
             )}
 
-            <DockSlot
-              mouseX={mouseX}
-              baseSize={baseSize}
-              label="Add shortcut (right-click icon to edit)"
+            <button
+              type="button"
               onClick={openAdd}
-              ariaLabel="Add favorite shortcut"
+              aria-label="Add favorite shortcut"
+              className="dock-item-wrap shrink-0 cursor-pointer rounded-xl border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
             >
-              <div
-                className="flex h-full w-full items-center justify-center rounded-[22%] border transition-colors"
-                style={{
-                  backgroundColor: 'var(--surface-card)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                <Plus size={Math.max(15, Math.round(baseSize * 0.44))} weight="regular" />
+              <div className="dock-slot">
+                <span
+                  className="dock-tooltip glass-solid rounded-lg px-2.5 py-1 text-[11px] font-medium"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  Add shortcut (right-click icon to edit)
+                </span>
+                <span className="dock-slot-shadow" aria-hidden="true" />
+                <div
+                  className="relative z-10 flex h-full w-full items-center justify-center rounded-[22%] border transition-transform active:scale-95"
+                  style={{
+                    backgroundColor: 'var(--surface-card)',
+                    borderColor: 'var(--outline-variant)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <Plus size={Math.max(15, Math.round(baseSize * 0.44))} weight="regular" />
+                </div>
               </div>
-            </DockSlot>
-          </motion.nav>
+            </button>
+          </nav>
         </Popover.Anchor>
 
         <Popover.Portal>
@@ -356,7 +458,8 @@ export function Dock() {
             side="top"
             sideOffset={18}
             align="center"
-            className="glass-solid z-40 w-[300px] rounded-2xl p-4 outline-none"
+            collisionPadding={12}
+            className="glass-solid z-40 w-[min(300px,calc(100vw-2rem))] rounded-2xl p-4 outline-none"
           >
             <div className="mb-3 flex items-center justify-between">
               <h3 className="flex items-center gap-1.5 text-sm font-semibold">
@@ -435,8 +538,8 @@ export function Dock() {
                   type="submit"
                   className="ml-auto cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold transition-transform active:scale-95"
                   style={{
-                    backgroundColor: 'var(--accent)',
-                    color: '#ffffff',
+                    backgroundColor: 'var(--primary)',
+                    color: 'var(--on-primary)',
                   }}
                 >
                   {editingItem ? 'Save' : 'Add Shortcut'}

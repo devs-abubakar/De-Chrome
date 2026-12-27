@@ -1,13 +1,19 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { deleteBlobAsset, idbStateStorage } from '../lib/storage'
+import { migrateLegacyFavicon } from '../lib/favicons'
 import { notifyUndo } from '../lib/notify'
-import { DEFAULT_THEME_TOKENS } from '../lib/themeExtractor'
+import {
+  DEFAULT_THEME_TOKENS,
+  readCachedThemeTokens,
+  writeCachedThemeTokens,
+} from '../lib/themeTokens'
 import { getHostname } from '../lib/url'
 import type {
   BackupPayload,
   BookmarkItem,
   DockItem,
+  ExtractedPalette,
   ProfileSettings,
   QuickSaveEntry,
   TaskItem,
@@ -89,14 +95,19 @@ const DEFAULT_SETTINGS: ProfileSettings = {
   wallpaperKind: 'image',
   wallpaperPaused: false,
   customWallpaperKey: null,
+  wallpaperPosterKey: null,
+  lowRamMode: false,
   autoTheme: true,
   glassMode: 'auto',
+  colorScheme: 'tonal-spot',
+  tintedDockIcons: false,
   manualAccent: '#475569',
   tintStrength: 0.45,
   showSearch: true,
   showSearchWordmark: true,
   searchEngine: 'google',
   tasksPinned: true,
+  bookmarksExpanded: true,
   showCompletedTasks: false,
   use24Hour: false,
   tasksOffset: { x: 0, y: 0 },
@@ -109,6 +120,8 @@ interface DashboardState {
   dockItems: DockItem[]
   settings: ProfileSettings
   themeTokens: ThemeTokens
+  extractedPalette: ExtractedPalette | null
+  paletteCacheKey: string | null
   hydrated: boolean
 
   // Tasks
@@ -141,6 +154,7 @@ interface DashboardState {
   // Profile & Theme
   updateSettings: (patch: Partial<ProfileSettings>) => void
   setThemeTokens: (tokens: ThemeTokens) => void
+  setExtractedPalette: (palette: ExtractedPalette, cacheKey: string) => void
 
   // Backup / Reset
   createBackup: () => BackupPayload
@@ -156,7 +170,9 @@ export const useDashboardStore = create<DashboardState>()(
       bookmarks: DEFAULT_BOOKMARKS,
       dockItems: DEFAULT_DOCK_ITEMS,
       settings: DEFAULT_SETTINGS,
-      themeTokens: DEFAULT_THEME_TOKENS,
+      themeTokens: readCachedThemeTokens() ?? DEFAULT_THEME_TOKENS,
+      extractedPalette: null,
+      paletteCacheKey: null,
       hydrated: false,
 
       addTask: (title, tag, tagTone) => {
@@ -350,7 +366,13 @@ export const useDashboardStore = create<DashboardState>()(
           settings: { ...state.settings, ...patch },
         })),
 
-      setThemeTokens: (tokens) => set({ themeTokens: tokens }),
+      setThemeTokens: (tokens) => {
+        writeCachedThemeTokens(tokens)
+        set({ themeTokens: tokens })
+      },
+
+      setExtractedPalette: (palette, cacheKey) =>
+        set({ extractedPalette: palette, paletteCacheKey: cacheKey }),
 
       createBackup: () => {
         const { tasks, bookmarks, dockItems, settings } = get()
@@ -380,15 +402,19 @@ export const useDashboardStore = create<DashboardState>()(
       },
 
       resetAll: async () => {
-        const { avatarKey, customWallpaperKey } = get().settings
+        const { avatarKey, customWallpaperKey, wallpaperPosterKey } = get().settings
         if (avatarKey) await deleteBlobAsset(avatarKey)
         if (customWallpaperKey) await deleteBlobAsset(customWallpaperKey)
+        if (wallpaperPosterKey) await deleteBlobAsset(wallpaperPosterKey)
+        writeCachedThemeTokens(DEFAULT_THEME_TOKENS)
         set({
           tasks: DEFAULT_TASKS,
           bookmarks: DEFAULT_BOOKMARKS,
           dockItems: DEFAULT_DOCK_ITEMS,
           settings: DEFAULT_SETTINGS,
           themeTokens: DEFAULT_THEME_TOKENS,
+          extractedPalette: null,
+          paletteCacheKey: null,
         })
       },
 
@@ -403,15 +429,40 @@ export const useDashboardStore = create<DashboardState>()(
         dockItems: state.dockItems,
         settings: state.settings,
         themeTokens: state.themeTokens,
+        extractedPalette: state.extractedPalette,
+        paletteCacheKey: state.paletteCacheKey,
       }),
       onRehydrateStorage: () => (state) => {
         if (state) {
+          // Migrate any legacy inline base64 favicons out of JS heap into dedicated IDB keys
+          const cleanBookmarks = state.bookmarks.map((bm) => {
+            if (!bm.cachedFavicon) return bm
+            void migrateLegacyFavicon(bm.url, 32, bm.cachedFavicon)
+            const rest = { ...bm }
+            delete rest.cachedFavicon
+            return rest
+          })
+          const cleanDock = state.dockItems.map((d) => {
+            if (!d.cachedFavicon) return d
+            void migrateLegacyFavicon(d.url, 64, d.cachedFavicon)
+            const rest = { ...d }
+            delete rest.cachedFavicon
+            return rest
+          })
+          if (state.bookmarks.some((b) => b.cachedFavicon)) state.setBookmarks(cleanBookmarks)
+          if (state.dockItems.some((d) => d.cachedFavicon)) state.setDockItems(cleanDock)
+
           state.updateSettings({
             tasksOffset: state.settings.tasksOffset ?? { x: 0, y: 0 },
             bookmarksOffset: state.settings.bookmarksOffset ?? { x: 0, y: 0 },
             wallpaperKind: state.settings.wallpaperKind ?? 'image',
             wallpaperPaused: state.settings.wallpaperPaused ?? false,
+            wallpaperPosterKey: state.settings.wallpaperPosterKey ?? null,
+            lowRamMode: state.settings.lowRamMode ?? false,
             showCompletedTasks: state.settings.showCompletedTasks ?? false,
+            bookmarksExpanded: state.settings.bookmarksExpanded ?? true,
+            colorScheme: state.settings.colorScheme ?? 'tonal-spot',
+            tintedDockIcons: state.settings.tintedDockIcons ?? false,
             name: state.settings.name === 'Local Profile' ? '' : (state.settings.name ?? ''),
           })
           state.setHydrated(true)
