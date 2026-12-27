@@ -1,121 +1,218 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import defaultWallpaper from './assets/base_image.jpeg'
+import { BookmarksPanel } from './components/BookmarksPanel'
+import { Dock } from './components/Dock'
+import { FlipClock } from './components/FlipClock'
+import { ProfilePopover } from './components/ProfilePopover'
+import { SearchCenter } from './components/SearchCenter'
+import { TasksPanel } from './components/TasksPanel'
+import { drainQuickSaveInbox, subscribeToQuickSaveInbox } from './lib/inbox'
+import { loadBlobAsset } from './lib/storage'
+import { applyThemeTokens, extractThemeFromWallpaper } from './lib/themeExtractor'
+import { useDashboardStore } from './store/useDashboardStore'
 
 function App() {
-  const [count, setCount] = useState(0)
+  const hydrated = useDashboardStore((s) => s.hydrated)
+  const settings = useDashboardStore((s) => s.settings)
+  const themeTokens = useDashboardStore((s) => s.themeTokens)
+  const setThemeTokens = useDashboardStore((s) => s.setThemeTokens)
+  const importQuickSaves = useDashboardStore((s) => s.importQuickSaves)
+
+  const [wallpaperUrl, setWallpaperUrl] = useState<string>(defaultWallpaper)
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+  const [assetVersion, setAssetVersion] = useState(0)
+  const [toast, setToast] = useState<string | null>(null)
+
+  const wallpaperObjRef = useRef<string | null>(null)
+  const avatarObjRef = useRef<string | null>(null)
+
+  // Apply persisted tokens immediately to avoid unstyled flash on new-tab open
+  useEffect(() => {
+    applyThemeTokens(themeTokens)
+  }, [themeTokens])
+
+  // Load offline binary assets (custom wallpaper & avatar) once store hydrates
+  useEffect(() => {
+    if (!hydrated) return
+    let cancelled = false
+
+    const loadAssets = async () => {
+      const { wallpaperPreset, customWallpaperKey, avatarKey } =
+        useDashboardStore.getState().settings
+
+      if (wallpaperPreset === 'custom' && customWallpaperKey) {
+        const blob = await loadBlobAsset(customWallpaperKey)
+        if (!cancelled && blob) {
+          const nextUrl = URL.createObjectURL(blob)
+          if (wallpaperObjRef.current) URL.revokeObjectURL(wallpaperObjRef.current)
+          wallpaperObjRef.current = nextUrl
+          setWallpaperUrl(nextUrl)
+        }
+      } else if (!cancelled) {
+        if (wallpaperObjRef.current) {
+          URL.revokeObjectURL(wallpaperObjRef.current)
+          wallpaperObjRef.current = null
+        }
+        setWallpaperUrl(defaultWallpaper)
+      }
+
+      if (avatarKey) {
+        const blob = await loadBlobAsset(avatarKey)
+        if (!cancelled && blob) {
+          const nextUrl = URL.createObjectURL(blob)
+          if (avatarObjRef.current) URL.revokeObjectURL(avatarObjRef.current)
+          avatarObjRef.current = nextUrl
+          setAvatarUrl(nextUrl)
+        }
+      } else if (!cancelled) {
+        if (avatarObjRef.current) {
+          URL.revokeObjectURL(avatarObjRef.current)
+          avatarObjRef.current = null
+        }
+        setAvatarUrl(null)
+      }
+    }
+
+    void loadAssets()
+    return () => {
+      cancelled = true
+    }
+  }, [hydrated, assetVersion])
+
+  // Revoke any active object URLs on unmount
+  useEffect(() => {
+    return () => {
+      if (wallpaperObjRef.current) URL.revokeObjectURL(wallpaperObjRef.current)
+      if (avatarObjRef.current) URL.revokeObjectURL(avatarObjRef.current)
+    }
+  }, [])
+
+  // Extract wallpaper-adaptive colors whenever wallpaper or theme prefs change
+  useEffect(() => {
+    if (!hydrated) return
+    let cancelled = false
+    void extractThemeFromWallpaper({
+      imageSrc: wallpaperUrl,
+      glassMode: settings.glassMode,
+      autoTheme: settings.autoTheme,
+      manualAccent: settings.manualAccent,
+      tintStrength: settings.tintStrength,
+    }).then((tokens) => {
+      if (!cancelled) {
+        setThemeTokens(tokens)
+        applyThemeTokens(tokens)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    hydrated,
+    wallpaperUrl,
+    settings.glassMode,
+    settings.autoTheme,
+    settings.manualAccent,
+    settings.tintStrength,
+    setThemeTokens,
+  ])
+
+  // Wire Chrome extension quick-save inbox (public/background.js) into Bookmarks
+  useEffect(() => {
+    if (!hydrated) return
+    const syncInbox = async () => {
+      const entries = await drainQuickSaveInbox()
+      if (entries.length === 0) return
+      const added = importQuickSaves(entries)
+      if (added > 0) {
+        setToast(`Saved ${added} ${added === 1 ? 'page' : 'pages'} to Bookmarks`)
+        window.setTimeout(() => setToast(null), 2600)
+      }
+    }
+    void syncInbox()
+    const unsubscribe = subscribeToQuickSaveInbox(() => {
+      void syncInbox()
+    })
+    const onFocus = () => {
+      void syncInbox()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => {
+      unsubscribe()
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [hydrated, importQuickSaves])
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="relative min-h-[100dvh] w-full overflow-x-hidden">
+      {/* Full-bleed offline wallpaper layer */}
+      <div
+        className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat transition-[background-image] duration-300"
+        style={{ backgroundImage: `url("${wallpaperUrl}")` }}
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none fixed inset-0 -z-10"
+        style={{
+          background:
+            'radial-gradient(circle at 50% 42%, rgba(0,0,0,0.06) 0%, rgba(0,0,0,0.22) 100%)',
+        }}
+        aria-hidden="true"
+      />
 
-      <div className="ticks"></div>
+      {/* Quick-save notification toast */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="glass-panel fixed top-5 left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-1.5 text-xs font-medium"
+          >
+            {toast}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      {/* Main dashboard canvas */}
+      <main className="relative flex min-h-[100dvh] w-full flex-col justify-between gap-6 p-5 sm:p-7">
+        {/* Top row: Tasks (left) | Bookmarks (right) */}
+        <div className="flex flex-col items-start justify-between gap-4 md:flex-row">
+          <TasksPanel />
+          <div className="hidden flex-1 justify-center pt-16 lg:flex">
+            <SearchCenter />
+          </div>
+          <BookmarksPanel />
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+        {/* Search bar fallback for compact viewports */}
+        <div className="flex justify-center lg:hidden">
+          <SearchCenter />
+        </div>
+
+        {/* Bottom row: Profile (left) | macOS Dock (center) | Flip Clock (right) */}
+        <div className="flex flex-col-reverse items-center justify-between gap-4 md:flex-row md:items-end">
+          <div className="flex w-full items-center justify-between md:w-auto">
+            <ProfilePopover
+              avatarUrl={avatarUrl}
+              onWallpaperChanged={() => setAssetVersion((v) => v + 1)}
+              onAvatarChanged={() => setAssetVersion((v) => v + 1)}
+            />
+            <div className="md:hidden">
+              <FlipClock />
+            </div>
+          </div>
+
+          <div className="flex justify-center md:flex-1">
+            <Dock />
+          </div>
+
+          <div className="hidden md:block">
+            <FlipClock />
+          </div>
+        </div>
+      </main>
+    </div>
   )
 }
 
