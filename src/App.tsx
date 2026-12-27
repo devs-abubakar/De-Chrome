@@ -10,12 +10,14 @@ import { Toaster } from './components/ui/Sonner'
 import { evictFaviconMemo } from './lib/favicons'
 import {
   drainQuickSaveInbox,
+  getChromeApi,
   getChromeProfileEmail,
   subscribeToQuickSaveInbox,
 } from './lib/inbox'
 import { notify } from './lib/notify'
 import { loadBlobAsset } from './lib/storage'
 import { applyThemeTokens } from './lib/themeTokens'
+import { WALLPAPER_CACHE_URL, hasSharedWallpaper } from './lib/wallpaperCache'
 import { useDashboardStore } from './store/useDashboardStore'
 
 function App() {
@@ -103,20 +105,36 @@ function App() {
     const loadAssets = async () => {
       const {
         wallpaperPreset: preset,
+        wallpaperKind: kind,
         customWallpaperKey: wpKey,
         wallpaperPosterKey: pKey,
         avatarKey,
       } = useDashboardStore.getState().settings
 
+      // For custom static wallpapers inside the extension, prefer the shared Cache API
+      // URL so multiple open New Tabs deduplicate the decoded bitmap in RAM/VRAM.
+      const chromeGetUrl = getChromeApi()?.runtime?.getURL
+      const canUseSharedUrl = Boolean(
+        preset === 'custom' && kind === 'image' && wpKey && chromeGetUrl && (await hasSharedWallpaper()),
+      )
+
       const [wpBlob, posterBlob, avBlob] = await Promise.all([
-        preset === 'custom' && wpKey ? loadBlobAsset(wpKey) : Promise.resolve(null),
+        preset === 'custom' && wpKey && !canUseSharedUrl
+          ? loadBlobAsset(wpKey)
+          : Promise.resolve(null),
         preset === 'custom' && pKey ? loadBlobAsset(pKey) : Promise.resolve(null),
         avatarKey ? loadBlobAsset(avatarKey) : Promise.resolve(null),
       ])
 
       if (cancelled) return
 
-      if (preset === 'custom' && wpBlob) {
+      if (canUseSharedUrl && chromeGetUrl && wpKey) {
+        if (wallpaperObjRef.current) {
+          URL.revokeObjectURL(wallpaperObjRef.current)
+          wallpaperObjRef.current = null
+        }
+        setWallpaperUrl(`${chromeGetUrl(WALLPAPER_CACHE_URL)}?k=${encodeURIComponent(wpKey)}`)
+      } else if (preset === 'custom' && wpBlob) {
         const nextUrl = URL.createObjectURL(wpBlob)
         if (wallpaperObjRef.current) URL.revokeObjectURL(wallpaperObjRef.current)
         wallpaperObjRef.current = nextUrl
@@ -306,9 +324,15 @@ function App() {
           aria-hidden="true"
         />
       ) : (
-        <div
-          className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat transition-[background-image] duration-300"
-          style={{ backgroundImage: `url("${staticBgUrl}")` }}
+        <img
+          src={staticBgUrl}
+          alt=""
+          decoding="async"
+          fetchPriority="high"
+          onError={() => {
+            if (staticBgUrl !== defaultWallpaper) setWallpaperUrl(defaultWallpaper)
+          }}
+          className="pointer-events-none fixed inset-0 -z-10 h-full w-full object-cover"
           aria-hidden="true"
         />
       )}
@@ -324,55 +348,35 @@ function App() {
       {/* Stacked shadcn/sonner notification & Undo toasts */}
       <Toaster />
 
-      {/* Mathematically dead-center Search area on desktop */}
-      <div className="pointer-events-none fixed inset-0 z-10 hidden items-center justify-center px-6 lg:flex">
-        <div className="pointer-events-auto w-full max-w-[440px] -translate-y-8">
-          <SearchCenter />
-        </div>
-      </div>
-
-      {/* Main dashboard canvas */}
-      <main className="relative flex min-h-[100dvh] w-full flex-col justify-between gap-5 p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:gap-6 sm:p-7">
-        {/* Mobile header row: Profile (left) | compact Flip Clock (right) */}
-        <div className="flex items-start justify-between gap-3 md:hidden">
+      {/* Single-mount responsive dashboard grid (no duplicate Profile, Clock, or Search trees) */}
+      <main className="dashboard-grid relative">
+        <div className="area-profile">
           <ProfilePopover
             avatarUrl={avatarUrl}
             profileEmail={profileEmail}
             onWallpaperChanged={() => setWallpaperVersion((v) => v + 1)}
             onAvatarChanged={() => setAvatarVersion((v) => v + 1)}
           />
-          <FlipClock />
         </div>
 
-        {/* Search bar fallback for phone & tablet viewports */}
-        <div className="flex justify-center py-2 lg:hidden">
+        <div className="area-search">
           <SearchCenter />
         </div>
 
-        {/* Top row: Tasks (left) | Bookmarks (right) */}
-        <div className="flex flex-col items-stretch justify-between gap-4 md:flex-row md:items-start">
+        <div className="area-tasks">
           <TasksPanel />
+        </div>
+
+        <div className="area-bookmarks">
           <BookmarksPanel />
         </div>
 
-        {/* Bottom row: true centered grid — Profile (left) | macOS Dock (dead-center) | Flip Clock (right) */}
-        <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-[1fr_auto_1fr]">
-          <div className="hidden items-end justify-start md:flex">
-            <ProfilePopover
-              avatarUrl={avatarUrl}
-              profileEmail={profileEmail}
-              onWallpaperChanged={() => setWallpaperVersion((v) => v + 1)}
-              onAvatarChanged={() => setAvatarVersion((v) => v + 1)}
-            />
-          </div>
+        <div className="area-dock">
+          <Dock />
+        </div>
 
-          <div className="flex justify-center">
-            <Dock />
-          </div>
-
-          <div className="hidden justify-end md:flex">
-            <FlipClock />
-          </div>
+        <div className="area-clock">
+          <FlipClock />
         </div>
       </main>
     </div>

@@ -191,6 +191,11 @@
     width 140ms cubic-bezier(0.22, 1, 0.36, 1),
     height 140ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Promote compositor layers only while interacting — frees resting GPU layers */
+.dock-nav:hover .dock-slot,
+.dock-item-wrap[data-dragging='true'] .dock-slot {
   will-change: width, height, transform;
 }
 
@@ -452,6 +457,111 @@
 
 .dechrome-toast-action:active {
   transform: scale(0.95) !important;
+}
+
+/* Single-mount responsive dashboard grid (eliminates duplicate Profile/Clock/Search trees) */
+.dashboard-grid {
+  display: grid;
+  min-height: 100dvh;
+  width: 100%;
+  gap: 1.25rem;
+  padding: 1rem 1rem max(1.25rem, env(safe-area-inset-bottom));
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto auto auto 1fr auto;
+  grid-template-areas:
+    'profile clock'
+    'search search'
+    'tasks tasks'
+    'bookmarks bookmarks'
+    '. .'
+    'dock dock';
+}
+
+.area-profile {
+  grid-area: profile;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.area-clock {
+  grid-area: clock;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+}
+
+.area-search {
+  grid-area: search;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-block: 0.5rem;
+}
+
+.area-tasks {
+  grid-area: tasks;
+  display: flex;
+  align-items: flex-start;
+  justify-content: stretch;
+}
+
+.area-bookmarks {
+  grid-area: bookmarks;
+  display: flex;
+  align-items: flex-start;
+  justify-content: stretch;
+}
+
+.area-dock {
+  grid-area: dock;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+@media (min-width: 768px) {
+  .dashboard-grid {
+    gap: 1.5rem;
+    padding: 1.75rem;
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas:
+      'tasks search bookmarks'
+      '. . .'
+      'profile dock clock';
+  }
+
+  .area-profile {
+    align-items: flex-end;
+  }
+
+  .area-clock {
+    align-items: flex-end;
+  }
+
+  .area-tasks {
+    justify-content: flex-start;
+  }
+
+  .area-bookmarks {
+    justify-content: flex-end;
+  }
+}
+
+@media (min-width: 1024px) {
+  .area-search {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    padding: 0 1.5rem;
+    pointer-events: none;
+  }
+
+  .area-search > * {
+    pointer-events: auto;
+    transform: translateY(-2rem);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

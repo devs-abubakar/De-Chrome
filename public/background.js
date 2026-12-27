@@ -15,3 +15,16 @@ chrome.commands.onCommand.addListener((cmd) => {
   if (cmd === 'quick-save') quickSave()
 })
 chrome.action.onClicked.addListener(quickSave) // clicking the icon also saves
+
+// Serve the active custom static wallpaper from Cache API under one deterministic
+// extension URL so multiple open New Tabs share a single decoded bitmap in RAM/VRAM.
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url)
+  if (url.origin !== self.location.origin || url.pathname !== '/__dechrome_wallpaper__') return
+  event.respondWith(
+    caches.open('dechrome-wallpapers-v1').then(async (cache) => {
+      const cached = await cache.match('/__dechrome_wallpaper__')
+      return cached || new Response(null, { status: 404 })
+    }),
+  )
+})
