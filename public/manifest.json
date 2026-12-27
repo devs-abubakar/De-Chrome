@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "De-chrome",
+  "version": "1.0.0",
+  "description": "A clean, offline-first new tab dashboard with a macOS-style dock, flip clock, tasks, bookmarks, and wallpaper-adaptive colors.",
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "action": {
+    "default_title": "Save this page to Bookmarks",
+    "default_icon": {
+      "16": "icon-16.png",
+      "32": "icon-32.png",
+      "48": "icon-48.png",
+      "128": "icon-128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "chrome_url_overrides": {
+    "newtab": "index.html"
+  },
+  "commands": {
+    "quick-save": {
+      "suggested_key": {
+        "default": "Alt+Shift+B",
+        "mac": "Alt+Shift+B"
+      },
+      "description": "Quick-save the current tab to De-chrome Bookmarks"
+    }
+  },
+  "permissions": [
+    "activeTab",
+    "storage",
+    "favicon"
+  ]
+}
