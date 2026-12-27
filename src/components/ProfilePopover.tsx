@@ -5,8 +5,11 @@ import {
   DownloadSimple,
   Image as ImageIcon,
   Palette,
+  Pause,
+  Play,
   UploadSimple,
   User,
+  VideoCamera,
   X,
 } from '@phosphor-icons/react'
 import { deleteBlobAsset, saveBlobAsset } from '../lib/storage'
@@ -57,19 +60,38 @@ export function ProfilePopover({
   const handleWallpaperUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
-    if (!file || !file.type.startsWith('image/')) return
+    if (!file) return
+    const isVideo = file.type.startsWith('video/')
+    const isImage = file.type.startsWith('image/')
+    if (!isVideo && !isImage) {
+      flashStatus('Choose an image, MP4, or WebM file')
+      return
+    }
+    if (isVideo && file.size > 50 * 1024 * 1024) {
+      flashStatus('Tip: keep live videos under 50 MB for fast loads')
+    }
     const key = 'wallpaper-custom'
     await saveBlobAsset(key, file)
-    updateSettings({ wallpaperPreset: 'custom', customWallpaperKey: key })
+    updateSettings({
+      wallpaperPreset: 'custom',
+      wallpaperKind: isVideo ? 'video' : 'image',
+      wallpaperPaused: false,
+      customWallpaperKey: key,
+    })
     onWallpaperChanged()
-    flashStatus('Wallpaper saved offline')
+    flashStatus(isVideo ? 'Live wallpaper saved offline' : 'Wallpaper saved offline')
   }
 
   const handleResetWallpaper = async () => {
     if (settings.customWallpaperKey) {
       await deleteBlobAsset(settings.customWallpaperKey)
     }
-    updateSettings({ wallpaperPreset: 'default', customWallpaperKey: null })
+    updateSettings({
+      wallpaperPreset: 'default',
+      wallpaperKind: 'image',
+      wallpaperPaused: false,
+      customWallpaperKey: null,
+    })
     onWallpaperChanged()
     flashStatus('Default wallpaper restored')
   }
@@ -229,12 +251,39 @@ export function ProfilePopover({
 
             {/* Wallpaper */}
             <div className="mb-4 flex flex-col gap-2">
-              <div
-                className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em]"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                <ImageIcon size={13} />
-                Wallpaper
+              <div className="flex items-center justify-between">
+                <div
+                  className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em]"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  {settings.wallpaperKind === 'video' ? (
+                    <VideoCamera size={13} />
+                  ) : (
+                    <ImageIcon size={13} />
+                  )}
+                  Wallpaper
+                </div>
+                {settings.wallpaperPreset === 'custom' && settings.wallpaperKind === 'video' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateSettings({ wallpaperPaused: !settings.wallpaperPaused })
+                    }
+                    className="glass-subcard flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium active:scale-95"
+                  >
+                    {settings.wallpaperPaused ? (
+                      <>
+                        <Play size={10} weight="fill" />
+                        Play
+                      </>
+                    ) : (
+                      <>
+                        <Pause size={10} weight="fill" />
+                        Pause
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -254,10 +303,13 @@ export function ProfilePopover({
                   Default
                 </button>
               </div>
+              <p className="px-0.5 text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                Supports images or looping MP4/WebM live wallpapers.
+              </p>
               <input
                 ref={wallpaperInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/*,video/mp4,video/webm"
                 onChange={handleWallpaperUpload}
                 className="hidden"
               />

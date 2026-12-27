@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
 import defaultWallpaper from './assets/base_image.jpeg'
 import { BookmarksPanel } from './components/BookmarksPanel'
 import { Dock } from './components/Dock'
@@ -7,11 +6,13 @@ import { FlipClock } from './components/FlipClock'
 import { ProfilePopover } from './components/ProfilePopover'
 import { SearchCenter } from './components/SearchCenter'
 import { TasksPanel } from './components/TasksPanel'
+import { Toaster } from './components/ui/Sonner'
 import {
   drainQuickSaveInbox,
   getChromeProfileEmail,
   subscribeToQuickSaveInbox,
 } from './lib/inbox'
+import { notify } from './lib/notify'
 import { loadBlobAsset } from './lib/storage'
 import { applyThemeTokens, extractThemeFromWallpaper } from './lib/themeExtractor'
 import { useDashboardStore } from './store/useDashboardStore'
@@ -27,10 +28,10 @@ function App() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
   const [profileEmail, setProfileEmail] = useState<string | null>(null)
   const [assetVersion, setAssetVersion] = useState(0)
-  const [toast, setToast] = useState<string | null>(null)
 
   const wallpaperObjRef = useRef<string | null>(null)
   const avatarObjRef = useRef<string | null>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
 
   // Apply persisted tokens immediately to avoid unstyled flash on new-tab open
   useEffect(() => {
@@ -104,12 +105,26 @@ function App() {
     }
   }, [])
 
+  // Pause / resume live video wallpaper
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video || settings.wallpaperKind !== 'video') return
+    if (settings.wallpaperPaused) {
+      video.pause()
+    } else {
+      void video.play().catch(() => {})
+    }
+  }, [settings.wallpaperPaused, settings.wallpaperKind, wallpaperUrl])
+
   // Extract wallpaper-adaptive colors whenever wallpaper or theme prefs change
   useEffect(() => {
     if (!hydrated) return
     let cancelled = false
+    const mediaKind =
+      settings.wallpaperPreset === 'custom' ? settings.wallpaperKind : 'image'
     void extractThemeFromWallpaper({
       imageSrc: wallpaperUrl,
+      mediaKind,
       glassMode: settings.glassMode,
       autoTheme: settings.autoTheme,
       manualAccent: settings.manualAccent,
@@ -126,6 +141,8 @@ function App() {
   }, [
     hydrated,
     wallpaperUrl,
+    settings.wallpaperPreset,
+    settings.wallpaperKind,
     settings.glassMode,
     settings.autoTheme,
     settings.manualAccent,
@@ -141,8 +158,7 @@ function App() {
       if (entries.length === 0) return
       const added = importQuickSaves(entries)
       if (added > 0) {
-        setToast(`Saved ${added} ${added === 1 ? 'page' : 'pages'} to Bookmarks`)
-        window.setTimeout(() => setToast(null), 2600)
+        notify(`Saved ${added} ${added === 1 ? 'page' : 'pages'} to Bookmarks`)
       }
     }
     void syncInbox()
@@ -159,14 +175,31 @@ function App() {
     }
   }, [hydrated, importQuickSaves])
 
+  const isLiveVideo =
+    settings.wallpaperPreset === 'custom' && settings.wallpaperKind === 'video'
+
   return (
     <div className="relative min-h-[100dvh] w-full overflow-x-hidden">
-      {/* Full-bleed offline wallpaper layer */}
-      <div
-        className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat transition-[background-image] duration-300"
-        style={{ backgroundImage: `url("${wallpaperUrl}")` }}
-        aria-hidden="true"
-      />
+      {/* Full-bleed offline wallpaper layer (image or looping video) */}
+      {isLiveVideo ? (
+        <video
+          ref={videoRef}
+          key={wallpaperUrl}
+          src={wallpaperUrl}
+          autoPlay={!settings.wallpaperPaused}
+          loop
+          muted
+          playsInline
+          className="pointer-events-none fixed inset-0 -z-10 h-full w-full object-cover"
+          aria-hidden="true"
+        />
+      ) : (
+        <div
+          className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center bg-no-repeat transition-[background-image] duration-300"
+          style={{ backgroundImage: `url("${wallpaperUrl}")` }}
+          aria-hidden="true"
+        />
+      )}
       <div
         className="pointer-events-none fixed inset-0 -z-10"
         style={{
@@ -176,19 +209,8 @@ function App() {
         aria-hidden="true"
       />
 
-      {/* Quick-save notification toast */}
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            initial={{ opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="glass-panel fixed top-5 left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-1.5 text-xs font-medium"
-          >
-            {toast}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Stacked shadcn/sonner notification & Undo toasts */}
+      <Toaster />
 
       {/* Main dashboard canvas */}
       <main className="relative flex min-h-[100dvh] w-full flex-col justify-between gap-6 p-5 sm:p-7">
