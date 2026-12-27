@@ -56,7 +56,7 @@ export async function captureVideoPoster(videoFile: Blob, maxDimension = 1280): 
 }
 
 const WALLPAPER_CACHE_NAME = 'dechrome-wallpapers-v1'
-const WALLPAPER_CACHE_URL = '/__dechrome_wallpaper__'
+export const WALLPAPER_CACHE_URL = '/__dechrome_wallpaper__'
 
 /**
  * Mirrors the active static wallpaper blob in Cache API under a fixed same-origin URL
@@ -72,6 +72,17 @@ export async function cacheSharedWallpaper(blob: Blob): Promise<void> {
     )
   } catch {
     // Fallback to IndexedDB blob URL silently
+  }
+}
+
+export async function hasSharedWallpaper(): Promise<boolean> {
+  if (!('caches' in window)) return false
+  try {
+    const cache = await caches.open(WALLPAPER_CACHE_NAME)
+    const match = await cache.match(WALLPAPER_CACHE_URL)
+    return Boolean(match)
+  } catch {
+    return false
   }
 }
 
