@@ -1,17 +1,24 @@
 import { useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useDragControls } from 'motion/react'
 import {
+  CaretUp,
   Check,
   CheckCircle,
+  DotsSixVertical,
   PencilSimple,
   Plus,
-  PushPin,
-  PushPinSlash,
   Trash,
   X,
 } from '@phosphor-icons/react'
 import { useDashboardStore } from '../store/useDashboardStore'
 import type { TaskItem, TaskTag } from '../types'
+import { Select } from './ui/Select'
+
+const TAG_TONE_OPTIONS = [
+  { value: 'high', label: 'Red' },
+  { value: 'due', label: 'Amber' },
+  { value: 'low', label: 'Accent' },
+]
 
 function getTagStyle(tone?: TaskTag) {
   if (tone === 'high') {
@@ -25,12 +32,15 @@ function getTagStyle(tone?: TaskTag) {
 
 export function TasksPanel() {
   const tasks = useDashboardStore((s) => s.tasks)
-  const pinned = useDashboardStore((s) => s.settings.tasksPinned)
+  const expanded = useDashboardStore((s) => s.settings.tasksPinned)
+  const offset = useDashboardStore((s) => s.settings.tasksOffset)
   const updateSettings = useDashboardStore((s) => s.updateSettings)
   const addTask = useDashboardStore((s) => s.addTask)
   const toggleTask = useDashboardStore((s) => s.toggleTask)
   const updateTask = useDashboardStore((s) => s.updateTask)
   const deleteTask = useDashboardStore((s) => s.deleteTask)
+
+  const dragControls = useDragControls()
 
   const [newTitle, setNewTitle] = useState('')
   const [newTag, setNewTag] = useState('')
@@ -74,15 +84,35 @@ export function TasksPanel() {
 
   return (
     <motion.section
-      layout
+      drag
+      dragControls={dragControls}
+      dragListener={false}
+      dragMomentum={false}
       initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-      className="glass-panel flex w-full max-w-[300px] flex-col rounded-2xl p-3.5"
+      animate={{ opacity: 1, x: offset.x, y: offset.y }}
+      transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+      onDragEnd={(_event, info) => {
+        updateSettings({
+          tasksOffset: {
+            x: Math.round(offset.x + info.offset.x),
+            y: Math.round(offset.y + info.offset.y),
+          },
+        })
+      }}
+      className="glass-panel relative z-20 flex w-full max-w-[308px] flex-col rounded-2xl p-3.5"
       aria-label="Tasks"
     >
-      <div className="flex items-center justify-between gap-2 px-0.5 pb-2.5">
-        <div className="flex items-center gap-2">
+      {/* Draggable Header */}
+      <div
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest('button')) return
+          dragControls.start(e)
+        }}
+        className="flex cursor-grab select-none items-center justify-between gap-2 px-0.5 pb-2.5 active:cursor-grabbing"
+        title="Drag to move Tasks panel"
+      >
+        <div className="flex items-center gap-1.5">
+          <DotsSixVertical size={14} className="opacity-45" />
           <CheckCircle size={17} weight="regular" style={{ color: 'var(--text-primary)' }} />
           <span className="text-[13px] font-semibold tracking-[-0.01em]">Tasks</span>
           <span className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
@@ -92,18 +122,23 @@ export function TasksPanel() {
 
         <button
           type="button"
-          onClick={() => updateSettings({ tasksPinned: !pinned })}
-          title={pinned ? 'Collapse tasks' : 'Pin tasks open'}
-          aria-label={pinned ? 'Collapse tasks' : 'Pin tasks open'}
-          className="cursor-pointer rounded-lg p-1 opacity-65 transition hover:opacity-100 active:scale-95"
+          onClick={() => updateSettings({ tasksPinned: !expanded })}
+          title={expanded ? 'Collapse tasks' : 'Expand tasks'}
+          aria-label={expanded ? 'Collapse tasks' : 'Expand tasks'}
+          aria-expanded={expanded}
+          className="cursor-pointer rounded-lg p-1 opacity-70 transition hover:bg-black/5 hover:opacity-100 active:scale-95"
           style={{ color: 'var(--text-primary)' }}
         >
-          {pinned ? <PushPin size={15} weight="fill" /> : <PushPinSlash size={15} />}
+          <CaretUp
+            size={15}
+            weight="bold"
+            className={`transition-transform duration-200 ${expanded ? '' : 'rotate-180'}`}
+          />
         </button>
       </div>
 
       <AnimatePresence initial={false}>
-        {pinned && (
+        {expanded && (
           <motion.div
             key="tasks-body"
             initial={{ opacity: 0, height: 0 }}
@@ -120,7 +155,7 @@ export function TasksPanel() {
                 All clear. Add a focus task below.
               </div>
             ) : (
-              <div className="glass-scroll flex max-h-[250px] flex-col gap-2 overflow-y-auto pr-0.5">
+              <div className="glass-scroll flex max-h-[260px] flex-col gap-2 overflow-y-auto pr-0.5">
                 <AnimatePresence initial={false}>
                   {tasks.map((task) => {
                     const isEditing = editingId === task.id
@@ -149,17 +184,16 @@ export function TasksPanel() {
                                 value={editTag}
                                 onChange={(e) => setEditTag(e.target.value)}
                                 placeholder="Tag (e.g. high)"
-                                className="glass-input min-w-0 flex-1 rounded-lg px-2 py-1 text-[11px]"
+                                className="glass-input min-w-0 flex-1 rounded-lg px-2 py-1.5 text-[11px]"
                               />
-                              <select
+                              <Select
                                 value={editTone}
-                                onChange={(e) => setEditTone(e.target.value as TaskTag)}
-                                className="glass-input rounded-lg px-1.5 py-1 text-[11px]"
-                              >
-                                <option value="high">Red</option>
-                                <option value="due">Amber</option>
-                                <option value="low">Accent</option>
-                              </select>
+                                onValueChange={(v) => setEditTone(v as TaskTag)}
+                                options={TAG_TONE_OPTIONS}
+                                size="sm"
+                                ariaLabel="Tag color"
+                                className="w-[86px]"
+                              />
                             </div>
                             <div className="flex justify-end gap-1">
                               <button
@@ -172,7 +206,7 @@ export function TasksPanel() {
                               </button>
                               <button
                                 type="submit"
-                                className="cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-medium"
+                                className="cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium"
                                 style={{ backgroundColor: 'var(--accent)', color: '#fff' }}
                               >
                                 Save
@@ -195,9 +229,14 @@ export function TasksPanel() {
                               {task.completed && <Check size={10} weight="bold" />}
                             </button>
 
-                            <div className="min-w-0 flex-1">
+                            <button
+                              type="button"
+                              onClick={() => startEdit(task)}
+                              title="Click to edit task"
+                              className="min-w-0 flex-1 cursor-text border-0 bg-transparent p-0 text-left focus:outline-none"
+                            >
                               <p
-                                className={`break-words text-[12.5px] leading-snug ${
+                                className={`break-words text-[12.5px] leading-snug transition-opacity hover:opacity-80 ${
                                   task.completed ? 'line-through opacity-50' : ''
                                 }`}
                               >
@@ -211,19 +250,17 @@ export function TasksPanel() {
                                   {task.tag}
                                 </span>
                               )}
-                            </div>
+                            </button>
 
                             <div className="flex shrink-0 items-center gap-0.5 opacity-60 transition group-hover:opacity-100">
-                              {!task.completed && (
-                                <button
-                                  type="button"
-                                  onClick={() => startEdit(task)}
-                                  aria-label="Edit task"
-                                  className="cursor-pointer rounded-md p-1 hover:bg-black/5"
-                                >
-                                  <PencilSimple size={13} />
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                onClick={() => startEdit(task)}
+                                aria-label="Edit task"
+                                className="cursor-pointer rounded-md p-1 hover:bg-black/5"
+                              >
+                                <PencilSimple size={13} />
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => deleteTask(task.id)}
@@ -261,21 +298,20 @@ export function TasksPanel() {
                     type="text"
                     value={newTag}
                     onChange={(e) => setNewTag(e.target.value)}
-                    placeholder="Optional tag (e.g. high, Due 5 PM)"
-                    className="glass-input min-w-0 flex-1 rounded-lg px-2 py-1 text-[11px]"
+                    placeholder="Tag (optional)"
+                    className="glass-input min-w-0 flex-1 rounded-lg px-2 py-1.5 text-[11px]"
                   />
-                  <select
+                  <Select
                     value={newTone}
-                    onChange={(e) => setNewTone(e.target.value as TaskTag)}
-                    className="glass-input rounded-lg px-1.5 py-1 text-[11px]"
-                  >
-                    <option value="high">Red</option>
-                    <option value="due">Amber</option>
-                    <option value="low">Accent</option>
-                  </select>
+                    onValueChange={(v) => setNewTone(v as TaskTag)}
+                    options={TAG_TONE_OPTIONS}
+                    size="sm"
+                    ariaLabel="New task tag color"
+                    className="w-[82px]"
+                  />
                   <button
                     type="submit"
-                    className="cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-semibold active:scale-95"
+                    className="cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-semibold active:scale-95"
                     style={{ backgroundColor: 'var(--accent)', color: '#fff' }}
                   >
                     Add

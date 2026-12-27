@@ -1,5 +1,10 @@
 export type TaskTag = 'high' | 'medium' | 'low' | 'due'
 
+export interface PanelOffset {
+  x: number
+  y: number
+}
+
 export interface TaskItem {
   id: string
   title: string
@@ -34,6 +39,7 @@ export interface ThemeTokens {
   sourceHex: string
   accentHex: string
   surfaceGlass: string
+  surfaceSolid: string
   surfaceCard: string
   surfaceCardHover: string
   surfaceInput: string
@@ -69,6 +75,8 @@ export interface ProfileSettings {
   searchEngine: SearchEngine
   tasksPinned: boolean
   use24Hour: boolean
+  tasksOffset: PanelOffset
+  bookmarksOffset: PanelOffset
 }
 
 export interface QuickSaveEntry {

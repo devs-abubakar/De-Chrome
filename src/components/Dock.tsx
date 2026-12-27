@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as Popover from '@radix-ui/react-popover'
 import {
   AnimatePresence,
@@ -14,14 +14,22 @@ import { normalizeUrl } from '../lib/url'
 import { useDashboardStore } from '../store/useDashboardStore'
 import type { DockItem } from '../types'
 import { SiteIcon } from './SiteIcon'
+import { Select } from './ui/Select'
 
-const BASE_SIZE = 44
-const MAGNIFIED_SIZE = 70
+const MAX_BASE_SIZE = 44
+const MIN_BASE_SIZE = 28
+const DOCK_GAP = 10
 const DISTANCE_RANGE = 135
 const SPRING_CONFIG = { mass: 0.14, stiffness: 260, damping: 20 }
 
+const ICON_OPTIONS = [
+  { value: 'auto', label: 'Auto-detect' },
+  ...BRAND_ICON_PRESETS.map((p) => ({ value: p.key, label: p.label })),
+]
+
 interface DockSlotProps {
   mouseX: MotionValue<number>
+  baseSize: number
   label: string
   children: React.ReactNode
   href?: string
@@ -32,10 +40,12 @@ interface DockSlotProps {
 
 /**
  * Adapted from Magic UI's Dock / DockIcon pattern.
- * Tracks cursor distance via motion values so hover magnification runs outside React state.
+ * Tracks cursor distance via motion values so magnification and floating
+ * bottom shadow run smoothly outside React state.
  */
 function DockSlot({
   mouseX,
+  baseSize,
   label,
   children,
   href,
@@ -45,6 +55,7 @@ function DockSlot({
 }: DockSlotProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [hovered, setHovered] = useState(false)
+  const magnifiedSize = Math.round(baseSize * 1.56)
 
   const distance = useTransform(mouseX, (val) => {
     const bounds = ref.current?.getBoundingClientRect() ?? { x: 0, width: 0 }
@@ -54,11 +65,27 @@ function DockSlot({
   const sizeSync = useTransform(
     distance,
     [-DISTANCE_RANGE, 0, DISTANCE_RANGE],
-    [BASE_SIZE, MAGNIFIED_SIZE, BASE_SIZE],
+    [baseSize, magnifiedSize, baseSize],
   )
   const size = useSpring(sizeSync, SPRING_CONFIG)
-  const liftSync = useTransform(distance, [-DISTANCE_RANGE, 0, DISTANCE_RANGE], [0, -6, 0])
+
+  const liftSync = useTransform(distance, [-DISTANCE_RANGE, 0, DISTANCE_RANGE], [0, -8, 0])
   const y = useSpring(liftSync, SPRING_CONFIG)
+
+  // Deepen the soft ambient darkness beneath the icon as it lifts on hover
+  const shadowOpacitySync = useTransform(
+    distance,
+    [-DISTANCE_RANGE, 0, DISTANCE_RANGE],
+    [0, 0.58, 0],
+  )
+  const shadowOpacity = useSpring(shadowOpacitySync, SPRING_CONFIG)
+
+  const shadowScaleSync = useTransform(
+    distance,
+    [-DISTANCE_RANGE, 0, DISTANCE_RANGE],
+    [0.5, 1.15, 0.5],
+  )
+  const shadowScale = useSpring(shadowScaleSync, SPRING_CONFIG)
 
   const inner = (
     <motion.div
@@ -76,14 +103,26 @@ function DockSlot({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.94 }}
             transition={{ duration: 0.14 }}
-            className="glass-panel pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium"
+            className="glass-solid pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium"
             style={{ color: 'var(--text-primary)' }}
           >
             {label}
           </motion.span>
         )}
       </AnimatePresence>
-      {children}
+
+      {/* Dynamic floating shadow directly underneath the hovered icon */}
+      <motion.span
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-2.5 left-1/2 h-2.5 w-[82%] -translate-x-1/2 rounded-full blur-[5px]"
+        style={{
+          backgroundColor: 'rgba(0, 0, 0, 0.85)',
+          opacity: shadowOpacity,
+          scaleX: shadowScale,
+        }}
+      />
+
+      <div className="relative z-10 h-full w-full">{children}</div>
     </motion.div>
   )
 
@@ -92,7 +131,7 @@ function DockSlot({
       <a
         href={href}
         aria-label={ariaLabel ?? label}
-        className="rounded-xl outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+        className="shrink-0 rounded-xl outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
         onContextMenu={onContextMenu}
       >
         {inner}
@@ -105,7 +144,7 @@ function DockSlot({
       type="button"
       onClick={onClick}
       aria-label={ariaLabel ?? label}
-      className="cursor-pointer rounded-xl border-0 bg-transparent p-0 outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+      className="shrink-0 cursor-pointer rounded-xl border-0 bg-transparent p-0 outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
     >
       {inner}
     </button>
@@ -119,6 +158,16 @@ interface DockFormState {
   iconKey: string
 }
 
+function computeBaseSize(itemCount: number, viewportWidth: number): number {
+  // Reserve symmetric space for left/right grid columns so the dock stays dead-center
+  const maxDockWidth =
+    viewportWidth >= 768 ? Math.max(260, viewportWidth - 548) : Math.max(240, viewportWidth - 40)
+  const slots = itemCount + 1 // +1 for the Add button
+  const innerBudget = maxDockWidth - 44 - slots * DOCK_GAP
+  const fit = Math.floor(innerBudget / Math.max(1, slots))
+  return Math.max(MIN_BASE_SIZE, Math.min(MAX_BASE_SIZE, fit))
+}
+
 export function Dock() {
   const dockItems = useDashboardStore((s) => s.dockItems)
   const addDockItem = useDashboardStore((s) => s.addDockItem)
@@ -129,16 +178,31 @@ export function Dock() {
   const [popoverOpen, setPopoverOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<DockItem | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1280,
+  )
   const [form, setForm] = useState<DockFormState>({
     id: null,
     title: '',
     url: '',
-    iconKey: '',
+    iconKey: 'auto',
   })
+
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  const baseSize = computeBaseSize(dockItems.length, viewportWidth)
+  const dockHeight = Math.max(52, baseSize + 20)
+  const maxDockWidth =
+    viewportWidth >= 768 ? Math.max(260, viewportWidth - 548) : Math.max(240, viewportWidth - 40)
+  const needsScroll = (dockItems.length + 1) * (baseSize + DOCK_GAP) + 44 > maxDockWidth
 
   const openAdd = () => {
     setEditingItem(null)
-    setForm({ id: null, title: '', url: '', iconKey: '' })
+    setForm({ id: null, title: '', url: '', iconKey: 'auto' })
     setError(null)
     setPopoverOpen(true)
   }
@@ -150,7 +214,7 @@ export function Dock() {
       id: item.id,
       title: item.title,
       url: item.url,
-      iconKey: item.iconKey ?? '',
+      iconKey: item.iconKey || 'auto',
     })
     setError(null)
     setPopoverOpen(true)
@@ -163,7 +227,8 @@ export function Dock() {
       setError('Enter a valid URL (e.g. github.com or https://example.com)')
       return
     }
-    const detected = form.iconKey || detectIconKey(normalized)
+    const explicitKey = form.iconKey === 'auto' ? undefined : form.iconKey
+    const detected = explicitKey || detectIconKey(normalized)
     if (form.id) {
       updateDockItem(form.id, {
         title: form.title.trim() || normalized,
@@ -202,29 +267,37 @@ export function Dock() {
             aria-label="Favorite apps dock"
             onMouseMove={(e) => mouseX.set(e.pageX)}
             onMouseLeave={() => mouseX.set(Infinity)}
-            className="glass-panel flex h-[64px] max-w-[calc(100vw-6rem)] items-end gap-2.5 overflow-visible rounded-2xl px-3 pb-2.5"
+            style={{ height: dockHeight, maxWidth: maxDockWidth }}
+            className="glass-panel flex items-end gap-2.5 overflow-visible rounded-2xl px-3 pb-2.5"
           >
-            {dockItems.map((item) => (
-              <DockSlot
-                key={item.id}
-                mouseX={mouseX}
-                label={item.title}
-                href={item.url}
-                onContextMenu={(e) => openEdit(item, e)}
-              >
-                <SiteIcon
-                  title={item.title}
-                  url={item.url}
-                  iconKey={item.iconKey}
-                  cachedFavicon={item.cachedFavicon}
-                  variant="dock"
-                />
-              </DockSlot>
-            ))}
+            <div
+              className={`flex min-w-0 items-end gap-2.5 ${
+                needsScroll ? 'glass-scroll overflow-x-auto pb-0.5' : 'overflow-visible'
+              }`}
+            >
+              {dockItems.map((item) => (
+                <DockSlot
+                  key={item.id}
+                  mouseX={mouseX}
+                  baseSize={baseSize}
+                  label={item.title}
+                  href={item.url}
+                  onContextMenu={(e) => openEdit(item, e)}
+                >
+                  <SiteIcon
+                    title={item.title}
+                    url={item.url}
+                    iconKey={item.iconKey}
+                    cachedFavicon={item.cachedFavicon}
+                    variant="dock"
+                  />
+                </DockSlot>
+              ))}
+            </div>
 
             {dockItems.length > 0 && (
               <div
-                className="mx-0.5 mb-2 h-7 w-px shrink-0"
+                className="mb-2 h-7 w-px shrink-0"
                 style={{ backgroundColor: 'var(--border-subtle)' }}
                 aria-hidden="true"
               />
@@ -232,6 +305,7 @@ export function Dock() {
 
             <DockSlot
               mouseX={mouseX}
+              baseSize={baseSize}
               label="Add shortcut (right-click icon to edit)"
               onClick={openAdd}
               ariaLabel="Add favorite shortcut"
@@ -244,7 +318,7 @@ export function Dock() {
                   color: 'var(--text-primary)',
                 }}
               >
-                <Plus size={20} weight="regular" />
+                <Plus size={Math.max(15, Math.round(baseSize * 0.44))} weight="regular" />
               </div>
             </DockSlot>
           </motion.nav>
@@ -255,7 +329,7 @@ export function Dock() {
             side="top"
             sideOffset={18}
             align="center"
-            className="glass-panel z-40 w-[300px] rounded-2xl p-4 outline-none"
+            className="glass-solid z-40 w-[300px] rounded-2xl p-4 outline-none"
           >
             <div className="mb-3 flex items-center justify-between">
               <h3 className="flex items-center gap-1.5 text-sm font-semibold">
@@ -310,18 +384,12 @@ export function Dock() {
                 <label className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
                   Offline Icon (optional)
                 </label>
-                <select
+                <Select
                   value={form.iconKey}
-                  onChange={(e) => setForm((f) => ({ ...f, iconKey: e.target.value }))}
-                  className="glass-input rounded-xl px-3 py-2 text-sm"
-                >
-                  <option value="">Auto-detect</option>
-                  {BRAND_ICON_PRESETS.map((p) => (
-                    <option key={p.key} value={p.key}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={(value) => setForm((f) => ({ ...f, iconKey: value }))}
+                  options={ICON_OPTIONS}
+                  ariaLabel="Offline Icon"
+                />
               </div>
 
               <div className="mt-1 flex items-center gap-2">

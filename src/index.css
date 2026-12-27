@@ -2,6 +2,7 @@
 
 :root {
   --surface-glass: rgba(247, 247, 247, 0.72);
+  --surface-solid: rgba(247, 247, 247, 0.94);
   --surface-card: rgba(255, 255, 255, 0.72);
   --surface-card-hover: rgba(255, 255, 255, 0.9);
   --surface-input: rgba(255, 255, 255, 0.52);
@@ -65,6 +66,20 @@
     box-shadow 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.glass-solid {
+  background: var(--surface-solid);
+  backdrop-filter: blur(36px) saturate(160%);
+  -webkit-backdrop-filter: blur(36px) saturate(160%);
+  border: 1px solid var(--border-glass);
+  box-shadow:
+    var(--highlight-inset),
+    0 24px 56px -18px var(--shadow-tint);
+  transition:
+    background-color 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 .glass-subcard {
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
@@ -115,53 +130,69 @@
 /* PQINA Flip Clock custom theme tied to wallpaper-adaptive CSS tokens */
 .dechrome-flip.tick {
   font-family: 'Geist Variable', system-ui, sans-serif;
-  font-size: 2.85rem;
+  font-size: 4.1rem;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
 
-.dechrome-flip .tick-flip {
-  border-radius: 0.75rem;
-  letter-spacing: -0.04em;
+.dechrome-flip.tick .tick-flip {
+  margin-inline: 0;
+  min-width: 1.9em;
+  border-radius: 1rem;
+  letter-spacing: -0.015em;
   text-indent: 0;
   box-shadow:
     var(--highlight-inset),
-    0 14px 30px -12px var(--shadow-tint);
+    0 18px 36px -14px var(--shadow-tint);
 }
 
-.dechrome-flip .tick-flip-panel {
+/* Keep vertical padding at 0 so PQINA's 50% hinge split aligns with line-height: 1.5 */
+.dechrome-flip.tick .tick-flip-spacer {
+  display: block;
+  min-width: 1.9em;
+  padding: 0 0.26em;
+  line-height: 1.5;
+}
+
+.dechrome-flip.tick .tick-flip-panel {
   color: var(--flip-text);
   background: var(--flip-bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   transition:
     background-color 320ms cubic-bezier(0.16, 1, 0.3, 1),
     color 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.dechrome-flip .tick-flip-panel-front {
-  border-top-left-radius: 0.75rem;
-  border-top-right-radius: 0.75rem;
+.dechrome-flip.tick .tick-flip-panel-front {
+  border-top-left-radius: 1rem;
+  border-top-right-radius: 1rem;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
   border-top: 1px solid var(--border-glass);
   border-inline: 1px solid var(--border-glass);
 }
 
-.dechrome-flip .tick-flip-panel-back {
-  border-bottom-left-radius: 0.75rem;
-  border-bottom-right-radius: 0.75rem;
+.dechrome-flip.tick .tick-flip-panel-back {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-bottom-left-radius: 1rem;
+  border-bottom-right-radius: 1rem;
   border-bottom: 1px solid var(--border-glass);
   border-inline: 1px solid var(--border-glass);
 }
 
-.dechrome-flip .tick-flip-panel-back::after {
+.dechrome-flip.tick .tick-flip-panel-back::after {
   background-image: linear-gradient(
     to bottom,
     var(--flip-divider) 0%,
-    transparent 16%
+    var(--flip-divider) 2px,
+    transparent 18%
   );
 }
 
-.dechrome-flip .tick-flip-spacer {
-  min-width: 1.05em;
+.dechrome-flip.tick .tick-flip-panel-text-wrapper {
+  line-height: 1.5;
+  text-align: center;
 }

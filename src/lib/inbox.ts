@@ -14,11 +14,39 @@ interface ChromeLike {
   runtime?: {
     getURL?: (path: string) => string
   }
+  identity?: {
+    getProfileUserInfo?: (
+      options: { accountStatus: 'ANY' | 'SYNC' },
+      callback: (userInfo: { email: string; id: string }) => void,
+    ) => void
+  }
 }
 
 export function getChromeApi(): ChromeLike | null {
   const maybeChrome = (globalThis as { chrome?: ChromeLike }).chrome
   return maybeChrome ?? null
+}
+
+/**
+ * Reads the signed-in Chrome profile email/id silently (no login prompt).
+ * Returns null outside the extension or if no account is attached.
+ */
+export function getChromeProfileEmail(): Promise<string | null> {
+  return new Promise((resolve) => {
+    const getInfo = getChromeApi()?.identity?.getProfileUserInfo
+    if (!getInfo) {
+      resolve(null)
+      return
+    }
+    try {
+      getInfo({ accountStatus: 'ANY' }, (info) => {
+        const email = info?.email?.trim()
+        resolve(email || null)
+      })
+    } catch {
+      resolve(null)
+    }
+  })
 }
 
 /**
