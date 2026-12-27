@@ -1,28 +1,45 @@
 @import "tailwindcss";
 
 :root {
-  --surface-glass: rgba(247, 247, 247, 0.72);
-  --surface-solid: rgba(247, 247, 247, 0.94);
-  --surface-card: rgba(255, 255, 255, 0.72);
-  --surface-card-hover: rgba(255, 255, 255, 0.9);
-  --surface-input: rgba(255, 255, 255, 0.52);
-  --border-glass: rgba(255, 255, 255, 0.68);
-  --border-subtle: rgba(15, 23, 42, 0.09);
-  --highlight-inset: inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  --primary: #3f3f46;
+  --on-primary: #ffffff;
+  --primary-container: rgba(228, 228, 231, 0.92);
+  --on-primary-container: #18181b;
+  --secondary: #52525b;
+  --secondary-container: rgba(228, 228, 231, 0.85);
+  --on-secondary-container: #18181b;
+  --tertiary: #635d4b;
+  --tertiary-container: rgba(235, 226, 200, 0.88);
+  --on-tertiary-container: #262113;
+  --error: #b91c1c;
+  --on-error: #ffffff;
+  --error-container: rgba(254, 226, 226, 0.9);
+  --on-error-container: #7f1d1d;
+  --outline: #71717a;
+  --outline-variant: rgba(24, 24, 27, 0.12);
+  --surface-glass: rgba(246, 246, 247, 0.76);
+  --surface-solid: rgba(248, 248, 249, 0.95);
+  --surface-card: rgba(255, 255, 255, 0.78);
+  --surface-card-hover: rgba(255, 255, 255, 0.94);
+  --surface-input: rgba(255, 255, 255, 0.6);
+  --hover-overlay: rgba(24, 24, 27, 0.07);
+  --border-glass: rgba(255, 255, 255, 0.74);
+  --border-subtle: rgba(24, 24, 27, 0.1);
+  --highlight-inset: inset 0 1px 0 rgba(255, 255, 255, 0.85);
   --text-primary: #18181b;
-  --text-muted: rgba(24, 24, 27, 0.58);
+  --text-muted: rgba(24, 24, 27, 0.62);
   --accent: #3f3f46;
-  --accent-soft: rgba(63, 63, 70, 0.14);
-  --accent-text: #27272a;
-  --danger-soft: rgba(220, 38, 38, 0.12);
-  --danger-text: #b91c1c;
-  --warn-soft: rgba(217, 119, 6, 0.13);
-  --warn-text: #92400e;
-  --flip-bg: rgba(246, 246, 247, 0.92);
-  --flip-divider: rgba(24, 24, 27, 0.14);
-  --flip-text: #1c1917;
-  --wordmark-color: rgba(255, 255, 255, 0.95);
-  --shadow-tint: rgba(24, 24, 27, 0.18);
+  --accent-soft: rgba(228, 228, 231, 0.88);
+  --accent-text: #18181b;
+  --danger-soft: rgba(254, 226, 226, 0.9);
+  --danger-text: #7f1d1d;
+  --warn-soft: rgba(235, 226, 200, 0.88);
+  --warn-text: #262113;
+  --flip-bg: rgba(247, 247, 248, 0.92);
+  --flip-divider: rgba(24, 24, 27, 0.16);
+  --flip-text: #18181b;
+  --wordmark-color: #18181b;
+  --shadow-tint: rgba(24, 24, 27, 0.2);
 }
 
 @layer base {
@@ -48,36 +65,47 @@
   input,
   select {
     font-family: inherit;
+    touch-action: manipulation;
   }
 }
 
 .glass-panel {
   background: var(--surface-glass);
-  backdrop-filter: blur(22px) saturate(140%);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
   border: 1px solid var(--border-glass);
   box-shadow:
     var(--highlight-inset),
     0 18px 42px -18px var(--shadow-tint);
+  contain: layout style;
   transition:
-    background-color 320ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 320ms cubic-bezier(0.16, 1, 0.3, 1),
-    color 240ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 320ms cubic-bezier(0.16, 1, 0.3, 1);
+    background-color 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 300ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .glass-solid {
   background: var(--surface-solid);
-  backdrop-filter: blur(36px) saturate(160%);
-  -webkit-backdrop-filter: blur(36px) saturate(160%);
+  backdrop-filter: blur(26px) saturate(145%);
+  -webkit-backdrop-filter: blur(26px) saturate(145%);
   border: 1px solid var(--border-glass);
   box-shadow:
     var(--highlight-inset),
     0 24px 56px -18px var(--shadow-tint);
   transition:
-    background-color 320ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 320ms cubic-bezier(0.16, 1, 0.3, 1),
-    color 240ms cubic-bezier(0.16, 1, 0.3, 1);
+    background-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Low-RAM / Lite Mode: removes all GPU backdrop-filter compositor surfaces */
+[data-low-ram='true'] .glass-panel,
+[data-low-ram='true'] .glass-solid,
+[data-low-ram='true'] .dechrome-toast {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--surface-solid) !important;
 }
 
 .glass-subcard {
@@ -109,7 +137,7 @@
 
 .glass-input:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--primary);
   background: var(--surface-card-hover);
 }
 
@@ -127,74 +155,254 @@
   border-radius: 9999px;
 }
 
-/* PQINA Flip Clock custom theme tied to wallpaper-adaptive CSS tokens */
-.dechrome-flip.tick {
-  font-family: 'Geist Variable', system-ui, sans-serif;
+/* Pure-CSS macOS / Magic UI Dock (0 JS springs, real spacing so icons never collide) */
+.dock-nav {
+  display: flex;
+  width: fit-content;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 0 12px 10px;
+  overflow: visible;
+  transition:
+    padding 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dock-nav:hover {
+  padding-inline: 16px;
+}
+
+.dock-slot {
+  --dock-size: 44px;
+  --dock-lift: 0px;
+  --dock-shadow-opacity: 0;
+  --dock-shadow-scale: 0.55;
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  width: var(--dock-size);
+  height: var(--dock-size);
+  align-items: center;
+  justify-content: center;
+  transform: translate3d(0, var(--dock-lift), 0);
+  transition:
+    width 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: width, height, transform;
+}
+
+.dock-slot-shadow {
+  position: absolute;
+  bottom: -9px;
+  left: 50%;
+  height: 9px;
+  width: 82%;
+  border-radius: 9999px;
+  background-color: var(--shadow-tint);
+  filter: blur(4px);
+  pointer-events: none;
+  transform: translateX(-50%) scaleX(var(--dock-shadow-scale));
+  opacity: var(--dock-shadow-opacity);
+  transition:
+    opacity 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dock-tooltip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%) translateY(6px) scale(0.94);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 30;
+  transition:
+    opacity 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dock-item-wrap {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.dock-item-wrap[data-dragging='true'] {
+  z-index: 40;
+  cursor: grabbing;
+}
+
+.dock-item-wrap[data-reordering='true'] {
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dock-item-wrap:hover .dock-tooltip,
+.dock-item-wrap:focus-visible .dock-tooltip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+.dock-item-wrap[data-dragging='true'] .dock-tooltip {
+  opacity: 0 !important;
+}
+
+/* Pure CSS-3D Split-Flap Clock (replaces 129 KB @pqina/flip; zero blur layers) */
+.flip-unit {
+  position: relative;
+  width: 7.5rem;
+  height: 6.2rem;
   font-size: 4.1rem;
   font-weight: 700;
-  line-height: 1.5;
+  line-height: 6.2rem;
   font-variant-numeric: tabular-nums;
-}
-
-.dechrome-flip.tick .tick-flip {
-  margin-inline: 0;
-  min-width: 1.9em;
+  letter-spacing: -0.02em;
   border-radius: 1rem;
-  letter-spacing: -0.015em;
-  text-indent: 0;
+  perspective: 620px;
   box-shadow:
-    var(--highlight-inset),
-    0 18px 36px -14px var(--shadow-tint);
+    0 14px 28px -12px var(--shadow-tint),
+    0 2px 6px -2px var(--shadow-tint);
 }
 
-/* Keep vertical padding at 0 so PQINA's 50% hinge split aligns with line-height: 1.5 */
-.dechrome-flip.tick .tick-flip-spacer {
-  display: block;
-  min-width: 1.9em;
-  padding: 0 0.26em;
-  line-height: 1.5;
+@media (max-width: 639px) {
+  .flip-unit {
+    width: 4.55rem;
+    height: 3.85rem;
+    font-size: 2.5rem;
+    line-height: 3.85rem;
+    border-radius: 0.75rem;
+  }
+
+  .flip-top {
+    border-top-left-radius: 0.75rem;
+    border-top-right-radius: 0.75rem;
+  }
+
+  .flip-bottom {
+    border-bottom-left-radius: 0.75rem;
+    border-bottom-right-radius: 0.75rem;
+  }
+
+  .dock-nav:hover {
+    padding-inline: 12px;
+  }
 }
 
-.dechrome-flip.tick .tick-flip-panel {
-  color: var(--flip-text);
+.flip-half {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 50%;
+  overflow: hidden;
   background: var(--flip-bg);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  transition:
-    background-color 320ms cubic-bezier(0.16, 1, 0.3, 1),
-    color 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  color: var(--flip-text);
+  backface-visibility: hidden;
+  transition: background-color 300ms ease, color 220ms ease;
 }
 
-.dechrome-flip.tick .tick-flip-panel-front {
+.flip-top {
+  top: 0;
   border-top-left-radius: 1rem;
   border-top-right-radius: 1rem;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
   border-top: 1px solid var(--border-glass);
   border-inline: 1px solid var(--border-glass);
+  box-shadow: var(--highlight-inset);
+  transform-origin: center bottom;
 }
 
-.dechrome-flip.tick .tick-flip-panel-back {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+.flip-bottom {
+  bottom: 0;
   border-bottom-left-radius: 1rem;
   border-bottom-right-radius: 1rem;
   border-bottom: 1px solid var(--border-glass);
   border-inline: 1px solid var(--border-glass);
+  box-shadow: inset 0 -1px 0 var(--border-subtle);
+  transform-origin: center top;
 }
 
-.dechrome-flip.tick .tick-flip-panel-back::after {
-  background-image: linear-gradient(
-    to bottom,
-    var(--flip-divider) 0%,
-    var(--flip-divider) 2px,
-    transparent 18%
-  );
+.flip-digit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 200%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.dechrome-flip.tick .tick-flip-panel-text-wrapper {
-  line-height: 1.5;
-  text-align: center;
+.flip-top .flip-digit {
+  top: 0;
+}
+
+.flip-bottom .flip-digit {
+  bottom: 0;
+}
+
+/* Crisp 1.5px mechanical hinge line with tight crease shadow */
+.flip-hinge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1.5px;
+  transform: translateY(-50%);
+  background: var(--flip-divider);
+  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.14);
+  pointer-events: none;
+  z-index: 6;
+}
+
+.flip-flap-top {
+  z-index: 4;
+  animation: flipFoldTop 260ms cubic-bezier(0.37, 0, 0.63, 1) forwards;
+}
+
+.flip-flap-bottom {
+  z-index: 5;
+  transform: rotateX(90deg);
+  animation: flipUnfoldBottom 260ms 240ms cubic-bezier(0.33, 1, 0.68, 1) forwards;
+}
+
+@keyframes flipFoldTop {
+  from {
+    transform: rotateX(0deg);
+  }
+  to {
+    transform: rotateX(-90deg);
+  }
+}
+
+@keyframes flipUnfoldBottom {
+  from {
+    transform: rotateX(90deg);
+  }
+  to {
+    transform: rotateX(0deg);
+  }
+}
+
+/* Smooth CSS accordion collapse (replaces motion AnimatePresence height: auto) */
+.collapse-grid {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 180ms ease;
+}
+
+.collapse-grid[data-open='false'] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.collapse-inner {
+  overflow: hidden;
+  min-height: 0;
 }
 
 /* shadcn/sonner stacked Undo toast styling tied to wallpaper-adaptive tokens */
@@ -206,8 +414,8 @@
   box-shadow:
     var(--highlight-inset),
     0 18px 40px -16px var(--shadow-tint) !important;
-  backdrop-filter: blur(32px) saturate(150%) !important;
-  -webkit-backdrop-filter: blur(32px) saturate(150%) !important;
+  backdrop-filter: blur(28px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(145%) !important;
   padding: 11px 14px !important;
   gap: 10px !important;
 }
@@ -228,8 +436,8 @@
 }
 
 .dechrome-toast-action {
-  background: var(--accent) !important;
-  color: #ffffff !important;
+  background: var(--primary) !important;
+  color: var(--on-primary) !important;
   border-radius: 0.55rem !important;
   font-size: 11px !important;
   font-weight: 600 !important;
@@ -244,4 +452,20 @@
 
 .dechrome-toast-action:active {
   transform: scale(0.95) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-panel,
+  .glass-solid,
+  .glass-subcard,
+  .dock-slot,
+  .collapse-grid {
+    transition-duration: 0.01ms !important;
+  }
+
+  .flip-flap-top,
+  .flip-flap-bottom {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
 }
