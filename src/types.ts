@@ -33,6 +33,7 @@ export interface DockItem {
 
 export type GlassMode = 'auto' | 'light' | 'dark'
 export type SearchEngine = 'google' | 'duckduckgo' | 'brave'
+export type WallpaperKind = 'image' | 'video'
 
 export interface ThemeTokens {
   mode: 'light' | 'dark'
@@ -65,6 +66,8 @@ export interface ProfileSettings {
   name: string
   avatarKey: string | null
   wallpaperPreset: 'default' | 'custom'
+  wallpaperKind: WallpaperKind
+  wallpaperPaused: boolean
   customWallpaperKey: string | null
   autoTheme: boolean
   glassMode: GlassMode
@@ -74,6 +77,7 @@ export interface ProfileSettings {
   showSearchWordmark: boolean
   searchEngine: SearchEngine
   tasksPinned: boolean
+  showCompletedTasks: boolean
   use24Hour: boolean
   tasksOffset: PanelOffset
   bookmarksOffset: PanelOffset

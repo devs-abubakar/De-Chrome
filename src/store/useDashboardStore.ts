@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import { idbStateStorage, deleteBlobAsset } from '../lib/storage'
+import { deleteBlobAsset, idbStateStorage } from '../lib/storage'
+import { notifyUndo } from '../lib/notify'
 import { DEFAULT_THEME_TOKENS } from '../lib/themeExtractor'
 import { getHostname } from '../lib/url'
 import type {
@@ -85,6 +86,8 @@ const DEFAULT_SETTINGS: ProfileSettings = {
   name: '',
   avatarKey: null,
   wallpaperPreset: 'default',
+  wallpaperKind: 'image',
+  wallpaperPaused: false,
   customWallpaperKey: null,
   autoTheme: true,
   glassMode: 'auto',
@@ -94,6 +97,7 @@ const DEFAULT_SETTINGS: ProfileSettings = {
   showSearchWordmark: true,
   searchEngine: 'google',
   tasksPinned: true,
+  showCompletedTasks: false,
   use24Hour: false,
   tasksOffset: { x: 0, y: 0 },
   bookmarksOffset: { x: 0, y: 0 },
@@ -112,17 +116,27 @@ interface DashboardState {
   toggleTask: (id: string) => void
   updateTask: (id: string, patch: { title?: string; tag?: string; tagTone?: TaskTag }) => void
   deleteTask: (id: string) => void
+  clearCompletedTasks: () => void
+  reorderActiveTasks: (reorderedActive: TaskItem[]) => void
 
   // Bookmarks
-  addBookmark: (title: string, url: string, iconKey?: string) => string
-  updateBookmark: (id: string, patch: Partial<Pick<BookmarkItem, 'title' | 'url' | 'iconKey' | 'cachedFavicon'>>) => void
+  addBookmark: (title: string, url: string, iconKey?: string, cachedFavicon?: string) => string
+  updateBookmark: (
+    id: string,
+    patch: Partial<Pick<BookmarkItem, 'title' | 'url' | 'iconKey' | 'cachedFavicon'>>,
+  ) => void
   deleteBookmark: (id: string) => void
+  setBookmarks: (bookmarks: BookmarkItem[]) => void
   importQuickSaves: (entries: QuickSaveEntry[]) => number
 
   // Dock
-  addDockItem: (title: string, url: string, iconKey?: string) => string
-  updateDockItem: (id: string, patch: Partial<Pick<DockItem, 'title' | 'url' | 'iconKey' | 'cachedFavicon'>>) => void
+  addDockItem: (title: string, url: string, iconKey?: string, cachedFavicon?: string) => string
+  updateDockItem: (
+    id: string,
+    patch: Partial<Pick<DockItem, 'title' | 'url' | 'iconKey' | 'cachedFavicon'>>,
+  ) => void
   deleteDockItem: (id: string) => void
+  setDockItems: (items: DockItem[]) => void
 
   // Profile & Theme
   updateSettings: (patch: Partial<ProfileSettings>) => void
@@ -184,12 +198,51 @@ export const useDashboardStore = create<DashboardState>()(
           }),
         })),
 
-      deleteTask: (id) =>
-        set((state) => ({
-          tasks: state.tasks.filter((t) => t.id !== id),
-        })),
+      deleteTask: (id) => {
+        const prev = get().tasks
+        const idx = prev.findIndex((t) => t.id === id)
+        if (idx === -1) return
+        const removed = prev[idx]
+        set({ tasks: prev.filter((t) => t.id !== id) })
+        notifyUndo({
+          title: 'Task deleted',
+          itemName: removed.title,
+          onUndo: () => {
+            set((state) => {
+              if (state.tasks.some((t) => t.id === removed.id)) return state
+              const next = [...state.tasks]
+              next.splice(Math.min(idx, next.length), 0, removed)
+              return { tasks: next }
+            })
+          },
+        })
+      },
 
-      addBookmark: (title, url, iconKey) => {
+      clearCompletedTasks: () => {
+        const prev = get().tasks
+        const completed = prev.filter((t) => t.completed)
+        if (completed.length === 0) return
+        set({ tasks: prev.filter((t) => !t.completed) })
+        notifyUndo({
+          title: `Cleared ${completed.length} completed ${completed.length === 1 ? 'task' : 'tasks'}`,
+          itemName: completed.map((t) => t.title).join(', '),
+          onUndo: () => {
+            set((state) => {
+              const existing = new Set(state.tasks.map((t) => t.id))
+              const restore = completed.filter((t) => !existing.has(t.id))
+              return restore.length > 0 ? { tasks: [...state.tasks, ...restore] } : state
+            })
+          },
+        })
+      },
+
+      reorderActiveTasks: (reorderedActive) =>
+        set((state) => {
+          const completed = state.tasks.filter((t) => t.completed)
+          return { tasks: [...reorderedActive, ...completed] }
+        }),
+
+      addBookmark: (title, url, iconKey, cachedFavicon) => {
         const id = uid('bm')
         const cleanTitle = title.trim() || getHostname(url)
         set((state) => ({
@@ -200,6 +253,7 @@ export const useDashboardStore = create<DashboardState>()(
               title: cleanTitle,
               url,
               iconKey,
+              cachedFavicon,
               createdAt: Date.now(),
             },
           ],
@@ -212,10 +266,27 @@ export const useDashboardStore = create<DashboardState>()(
           bookmarks: state.bookmarks.map((b) => (b.id === id ? { ...b, ...patch } : b)),
         })),
 
-      deleteBookmark: (id) =>
-        set((state) => ({
-          bookmarks: state.bookmarks.filter((b) => b.id !== id),
-        })),
+      deleteBookmark: (id) => {
+        const prev = get().bookmarks
+        const idx = prev.findIndex((b) => b.id === id)
+        if (idx === -1) return
+        const removed = prev[idx]
+        set({ bookmarks: prev.filter((b) => b.id !== id) })
+        notifyUndo({
+          title: 'Bookmark removed',
+          itemName: removed.title,
+          onUndo: () => {
+            set((state) => {
+              if (state.bookmarks.some((b) => b.id === removed.id)) return state
+              const next = [...state.bookmarks]
+              next.splice(Math.min(idx, next.length), 0, removed)
+              return { bookmarks: next }
+            })
+          },
+        })
+      },
+
+      setBookmarks: (bookmarks) => set({ bookmarks }),
 
       importQuickSaves: (entries) => {
         if (entries.length === 0) return 0
@@ -238,11 +309,11 @@ export const useDashboardStore = create<DashboardState>()(
         return added.length
       },
 
-      addDockItem: (title, url, iconKey) => {
+      addDockItem: (title, url, iconKey, cachedFavicon) => {
         const id = uid('dock')
         const cleanTitle = title.trim() || getHostname(url)
         set((state) => ({
-          dockItems: [...state.dockItems, { id, title: cleanTitle, url, iconKey }],
+          dockItems: [...state.dockItems, { id, title: cleanTitle, url, iconKey, cachedFavicon }],
         }))
         return id
       },
@@ -252,10 +323,27 @@ export const useDashboardStore = create<DashboardState>()(
           dockItems: state.dockItems.map((d) => (d.id === id ? { ...d, ...patch } : d)),
         })),
 
-      deleteDockItem: (id) =>
-        set((state) => ({
-          dockItems: state.dockItems.filter((d) => d.id !== id),
-        })),
+      deleteDockItem: (id) => {
+        const prev = get().dockItems
+        const idx = prev.findIndex((d) => d.id === id)
+        if (idx === -1) return
+        const removed = prev[idx]
+        set({ dockItems: prev.filter((d) => d.id !== id) })
+        notifyUndo({
+          title: 'Removed from Dock',
+          itemName: removed.title,
+          onUndo: () => {
+            set((state) => {
+              if (state.dockItems.some((d) => d.id === removed.id)) return state
+              const next = [...state.dockItems]
+              next.splice(Math.min(idx, next.length), 0, removed)
+              return { dockItems: next }
+            })
+          },
+        })
+      },
+
+      setDockItems: (dockItems) => set({ dockItems }),
 
       updateSettings: (patch) =>
         set((state) => ({
@@ -318,10 +406,12 @@ export const useDashboardStore = create<DashboardState>()(
       }),
       onRehydrateStorage: () => (state) => {
         if (state) {
-          // Ensure newly added settings fields exist for users upgrading from earlier state
           state.updateSettings({
             tasksOffset: state.settings.tasksOffset ?? { x: 0, y: 0 },
             bookmarksOffset: state.settings.bookmarksOffset ?? { x: 0, y: 0 },
+            wallpaperKind: state.settings.wallpaperKind ?? 'image',
+            wallpaperPaused: state.settings.wallpaperPaused ?? false,
+            showCompletedTasks: state.settings.showCompletedTasks ?? false,
             name: state.settings.name === 'Local Profile' ? '' : (state.settings.name ?? ''),
           })
           state.setHydrated(true)
