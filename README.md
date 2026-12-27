@@ -1,114 +1,152 @@
-# 🔖 Bookmark Board
+<div align="center">
+  <img src="./public/Logo.png" alt="De-chrome logo" width="88" height="88" />
+  <h1>De-chrome</h1>
+  <p><strong>An offline-first Chrome New Tab dashboard with a macOS-style dock, split-flap clock, tasks, bookmarks, and wallpaper-adaptive Material 3 theming.</strong></p>
 
-**Your bookmarks, but you'll actually use them.**
+  <p>
+    <img src="https://img.shields.io/badge/Manifest-V3-27272a?style=flat-square" alt="Chrome Manifest V3" />
+    <img src="https://img.shields.io/badge/React-19-27272a?style=flat-square&logo=react" alt="React 19" />
+    <img src="https://img.shields.io/badge/TypeScript-6-27272a?style=flat-square&logo=typescript" alt="TypeScript" />
+    <img src="https://img.shields.io/badge/Vite-8-27272a?style=flat-square&logo=vite" alt="Vite 8" />
+    <img src="https://img.shields.io/badge/Storage-100%25%20Offline-27272a?style=flat-square" alt="100% Offline Storage" />
+  </p>
+</div>
 
-We've all been there: a bookmarks bar stuffed with 200 tiny unreadable icons, a folder called "Misc (2)", and a vague memory of saving *that one article* somewhere. Bookmark Board turns your new tab into a visual, drag-and-drop dashboard so the stuff you saved is the stuff you can find.
+---
 
-## Why this exists
+## Overview
 
-The goal is simple: **give Chrome an interactive, visual home for your links, so you get to what you need faster and with less friction.**
+De-chrome replaces Chrome's default New Tab page with a calm, customizable workspace designed to keep your daily links and focus tasks one glance away—without accounts, servers, or external network dependencies.
 
-- **Productivity:** one keystroke to save, one click to open. No digging through nested folders.
-- **Accessibility:** everything lives on one clean screen, laid out the way *you* think about your work, not buried in menus.
-- **Local by default:** your data lives in your browser. No account, no server, no tracking.
+All state, custom wallpapers, looping live videos, avatars, and cached favicons live locally in your browser via **IndexedDB** and the **Cache API**.
 
-## What it does
+## Features
 
-| Feature | What you get |
-|---|---|
-| **Visual boards** | Group bookmarks into boards and drag cards between them |
-| **Multiple pages** | Separate spaces for Work, Personal, Side Projects, whatever you like |
-| **Quick save** | Hit `Ctrl+B` (`Cmd+B` on Mac) or click the toolbar icon to save the current tab |
-| **Privacy mode** | One click blurs every title and URL, handy when you're screen sharing |
-| **Persistent** | Reload, close the tab, restart Chrome. Your boards stay put |
+| Area | What you get |
+| :--- | :--- |
+| **macOS-style Dock** | Pure-CSS magnification wave that expands real icon boxes so neighbors part cleanly without overlapping, dynamic bottom hover shadow, floating tooltips, live pointer-capture reordering, right-click editing, and optional **Tinted dock icons**. |
+| **Wallpaper-adaptive theming** | Powered by `@material/material-color-utilities` (`DynamicScheme` + `MaterialDynamicColors`). Choose from 7 scheme variants (`Tonal Spot`, `Content`, `Fidelity`, `Vibrant`, `Neutral`, `Monochrome`, `Expressive`), Auto / Light / Dark glass modes, surface opacity slider, live role swatch strip, or manual accent override. |
+| **Static & live wallpapers** | Upload images (auto-compressed to WebP) or looping **MP4 / WebM** live wallpapers with a Pause / Play toggle. Adaptive colors are extracted directly from the wallpaper or video frame. |
+| **CSS-3D Split-Flap Clock** | Lightweight pure-CSS 3D flip clock with crisp hinge crease, date pill, and 12-hour / 24-hour toggle. |
+| **Tasks Panel** | Draggable & collapsible panel with active counter, priority/due tags, left-click inline editing (`Enter` save, `Escape` cancel, outside-click close), grip-handle drag reordering, and a collapsible **Done** section with **Clear done**. |
+| **Bookmarks Panel** | Matching draggable & collapsible panel with offline brand icons, Chrome `_favicon` caching, grip-handle reordering, right-click / hover editing, and one-click **Pin to Dock**. |
+| **Quick Save** | Press `Alt+Shift+B` (or click the extension toolbar icon) on any `https://` page to save it straight into your Bookmarks inbox with deduplication and toast feedback. |
+| **Centered Search Bar** | Toggleable search bar and wordmark (`Google`, `DuckDuckGo`, or `Brave`) that opens URLs directly and filters local bookmarks & tasks offline. |
+| **Stacked Undo Toasts** | Powered by `sonner`. Deleting multiple tasks, bookmarks, or dock shortcuts stacks independent Undo toasts with truncated item names. |
+| **Low-RAM / Lite Mode** | Disables GPU `backdrop-filter` blur surfaces and unmounts live `<video>` playback to a lightweight WebP poster frame. |
+| **Responsive & Backup** | Single-mount responsive layout adapts cleanly from wide desktops down to phones, with full JSON **Export / Import** backup inside Profile. |
 
-## Under the hood
+## Keyboard & Mouse Shortcuts
 
-- **React + TypeScript** on **Vite** for the UI
-- **Zustand** for state (normalized: flat maps keyed by ID, not nested arrays)
-- **Chrome Extension (Manifest V3)** for quick save and new-tab takeover
-- **Fractional ordering**: dragging a card rewrites *one* record instead of renumbering the whole list
+| Action | Shortcut |
+| :--- | :--- |
+| Focus search bar | `/` or `Ctrl+K` (`Cmd+K` on Mac) |
+| Clear & blur search | `Escape` |
+| Quick-save active tab to Bookmarks | `Alt+Shift+B` *(rebindable at `chrome://extensions/shortcuts`)* |
+| Save / cancel inline task edit | `Enter` / `Escape` |
+| Reset dragged Tasks or Bookmarks position | Double-click the panel header |
+| Edit dock shortcut or bookmark | Right-click the item |
 
-## Getting started
+## Performance & Architecture
 
-### Run it as a normal web app
+Built to stay fast and lean even when multiple New Tabs are open:
+
+- **Zero heavy animation/clock runtimes:** Replaced `motion`, `@pqina/flip`, and `@icons-pack/react-simple-icons` with pure-CSS transitions, a pure CSS-3D flip clock, pointer-capture dragging/reordering, and an 11 KB inline brand SVG map.
+- **Code splitting:** `ProfileContent` (`~39 kB`, preloaded on hover/focus) and `themeExtractor` (`~97 kB`, Material Color Utilities) are dynamically split out of the initial load.
+- **Single-mount responsive grid:** `ProfilePopover`, `FlipClock`, and `SearchCenter` each mount exactly once across mobile and desktop via CSS Grid `grid-template-areas`.
+- **Shared bitmap & video unloading:** Custom static wallpapers are served through a Cache API `fetch` handler in `public/background.js` so multiple open New Tabs share one decoded bitmap. Hidden tabs, Low-RAM mode, and `prefers-reduced-motion` unmount `<video>` elements completely and display a captured WebP poster frame.
+- **Hover-scoped GPU layers:** `will-change` on dock icons is enabled only while hovering or dragging.
+- **Fully offline assets:** Geist Variable `.woff2` fonts and 17 brand SVG paths are bundled inside `dist/` with zero CDN calls.
+
+## Getting Started
+
+### Run as a web app (dev mode)
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the URL Vite prints. Everything works except quick save, since that needs the extension.
+Open the local URL Vite prints. Everything works except Chrome extension APIs (`quick-save`, `_favicon` fetching, and `chrome.identity` email initial).
 
-### Run it as a Chrome extension
+### Load as a Chrome extension
 
 ```bash
+npm install
 npm run build
 ```
 
-1. Go to `chrome://extensions`
-2. Turn on **Developer mode** (top right)
-3. Click **Load unpacked** and pick the **`dist/`** folder
-4. Open a new tab. You're in.
+1. Open `chrome://extensions` and enable **Developer mode**.
+2. Click **Load unpacked** and select the **`dist/`** folder.
+3. Open a new tab.
 
-Changed some code? Rebuild, then hit the reload ↻ icon on the extension card. Chrome doesn't hot-reload extensions.
+After rebuilding, click the reload icon on the **De-chrome** card in `chrome://extensions` so Chrome picks up updated bundles and service worker changes.
 
-### Using it
+## Permissions & Privacy
 
-- **Save a page:** press `Ctrl+B` (or click the extension icon) on any `https://` page. A ✓ badge confirms it. The page lands in your first board.
-- **Organize:** drag a card onto another card to insert it before that one, or onto a board to add it at the end.
-- **Add manually:** paste a URL into the input at the bottom of any board and hit Enter.
-- **Hide everything:** toggle **Privacy** in the top bar.
+De-chrome collects zero analytics and talks to no backend servers. Manifest V3 permissions used:
 
-> **Shortcut not working?** Another extension (or Chrome) may own `Ctrl+B`. Rebind it at `chrome://extensions/shortcuts`.
+| Permission | Purpose |
+| :--- | :--- |
+| `activeTab` | Reads the current tab's URL and title only when you trigger quick-save. |
+| `storage` | Passes quick-saved links from `background.js` to the New Tab page via `chrome.storage.local`. |
+| `favicon` | Fetches site icons via Chrome's local `/_favicon/` API and caches them offline in IndexedDB. |
+| `identity`, `identity.email` | Silently reads your Chrome profile email to display a default avatar initial when no custom name or photo is set. |
 
-## Project structure
+## Project Structure
 
-```
-bookmark-demo/
+```text
+dechrome/
 ├── public/
-│   ├── manifest.json        # extension config
-│   └── background.js        # service worker: handles quick save
+│   ├── manifest.json            # Chrome Extension Manifest V3 config
+│   ├── background.js            # Quick-save worker + Cache API wallpaper handler
+│   ├── Logo.png                 # Brand logo
+│   ├── favicon.svg / .ico       # Tab favicons
+│   └── icon-{16,32,48,128}.png  # Extension toolbar & store icons
 ├── src/
-│   ├── main.tsx             # entry point
-│   ├── App.tsx              # top bar + page/board layout
-│   ├── store.ts             # Zustand store (all state + actions)
-│   ├── types.ts             # Page, Board, Bookmark
-│   ├── index.css
+│   ├── main.tsx                 # Entry point, Geist font import, ErrorBoundary
+│   ├── App.tsx                  # Wallpaper layer, theme sync, inbox drain, grid layout
+│   ├── index.css                # Tailwind v4, M3 CSS variables, dock/flip/grid styles
+│   ├── types.ts                 # Shared TypeScript interfaces
+│   ├── assets/base_image.webp   # Optimized default wallpaper
+│   ├── store/
+│   │   └── useDashboardStore.ts # Zustand store persisted to IndexedDB
+│   ├── hooks/
+│   │   └── usePanelDrag.ts      # Pointer-capture panel dragging + viewport clamping
 │   ├── lib/
-│   │   ├── order.ts         # fractional ordering helper
-│   │   └── inbox.ts         # pulls quick-saves into the app
+│   │   ├── brandIcons.ts        # 17 inlined brand SVG paths
+│   │   ├── favicons.ts          # O(1) domain map + IndexedDB favicon cache
+│   │   ├── imageCompress.ts     # Client-side WebP resizing for uploads
+│   │   ├── inbox.ts             # Chrome quick-save inbox + identity helpers
+│   │   ├── notify.ts            # Truncated Sonner notification / Undo helpers
+│   │   ├── storage.ts           # idb-keyval state adapter + Blob helpers
+│   │   ├── themeExtractor.ts    # Lazy MCU quantization & DynamicScheme generator
+│   │   ├── themeTokens.ts       # Lightweight CSS variable applier + sync cache
+│   │   ├── url.ts               # URL normalization & search engine builders
+│   │   ├── viewport.ts          # Panel offset clamping math
+│   │   └── wallpaperCache.ts    # Video poster capture + Cache API helpers
 │   └── components/
-│       ├── Board.tsx
-│       └── BookmarkCard.tsx
+│       ├── BookmarksPanel.tsx
+│       ├── Dock.tsx
+│       ├── ErrorBoundary.tsx
+│       ├── FlipClock.tsx
+│       ├── ProfileContent.tsx   # Lazy-loaded Profile & Appearance panel
+│       ├── ProfilePopover.tsx
+│       ├── SearchCenter.tsx
+│       ├── SiteIcon.tsx
+│       ├── TasksPanel.tsx
+│       └── ui/                  # Radix Select, Switch, and Sonner Toaster
 └── vite.config.ts
 ```
 
-## How quick save works
-
-The background service worker can't touch the React app directly, so it drops saved tabs into `chrome.storage.local` as a small "inbox". When the new-tab page loads (or while it's open), `inbox.ts` drains that queue into the store. It's a simple handoff, and it's the first thing on the roadmap to replace.
-
-## Known limitations (being upfront)
-
-- **Storage is `localStorage` right now.** It's fine for a few hundred bookmarks, but it's synchronous and size-capped.
-- **Ordering uses plain floats.** After many drags into the same gap, precision eventually runs out.
-- **The quick-save inbox can race** if two saves land at the same instant.
-- **Drag and drop is native HTML5**, so touch and keyboard support is limited.
-
-## Roadmap
-
-- [ ] Move storage to **IndexedDB (Dexie)** so the extension and app share one database
-- [ ] Swap native drag and drop for **dnd-kit** (keyboard and touch friendly)
-- [ ] **Import** from Chrome's exported bookmarks file
-- [ ] **Search** with a `Cmd+K` command palette
-- [ ] Proper string-based **fractional indexing**
-- [ ] **Sync** across devices (optional, encrypted, local-first)
-- [ ] Tests for the ordering and move logic (Vitest)
-- [ ] Semantic search using an in-browser embedding model
-
 ## Contributing
 
-It's a learning project, so ideas, bug reports and pull requests are all welcome. If you're poking around, start with `src/store.ts` (`moveBookmark` is the interesting bit) and `src/lib/order.ts`.
+Issues and pull requests are welcome. Before opening a PR, run:
+
+```bash
+npm run build
+npm run lint
+```
 
 ## License
 
