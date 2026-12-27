@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as Popover from '@radix-ui/react-popover'
 import {
   AnimatePresence,
+  Reorder,
   motion,
   useMotionValue,
   useSpring,
@@ -33,7 +34,7 @@ interface DockSlotProps {
   label: string
   children: React.ReactNode
   href?: string
-  onClick?: () => void
+  onClick?: (e: React.MouseEvent) => void
   onContextMenu?: (e: React.MouseEvent) => void
   ariaLabel?: string
 }
@@ -130,7 +131,9 @@ function DockSlot({
     return (
       <a
         href={href}
+        onClick={onClick}
         aria-label={ariaLabel ?? label}
+        draggable={false}
         className="shrink-0 rounded-xl outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
         onContextMenu={onContextMenu}
       >
@@ -173,8 +176,10 @@ export function Dock() {
   const addDockItem = useDashboardStore((s) => s.addDockItem)
   const updateDockItem = useDashboardStore((s) => s.updateDockItem)
   const deleteDockItem = useDashboardStore((s) => s.deleteDockItem)
+  const setDockItems = useDashboardStore((s) => s.setDockItems)
 
   const mouseX = useMotionValue(Infinity)
+  const isReorderingRef = useRef(false)
   const [popoverOpen, setPopoverOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<DockItem | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -265,35 +270,57 @@ export function Dock() {
         <Popover.Anchor asChild>
           <motion.nav
             aria-label="Favorite apps dock"
-            onMouseMove={(e) => mouseX.set(e.pageX)}
+            onMouseMove={(e) => {
+              if (!isReorderingRef.current) mouseX.set(e.pageX)
+            }}
             onMouseLeave={() => mouseX.set(Infinity)}
             style={{ height: dockHeight, maxWidth: maxDockWidth }}
             className="glass-panel flex items-end gap-2.5 overflow-visible rounded-2xl px-3 pb-2.5"
           >
-            <div
-              className={`flex min-w-0 items-end gap-2.5 ${
+            <Reorder.Group
+              axis="x"
+              values={dockItems}
+              onReorder={setDockItems}
+              className={`m-0 flex min-w-0 list-none items-end gap-2.5 p-0 ${
                 needsScroll ? 'glass-scroll overflow-x-auto pb-0.5' : 'overflow-visible'
               }`}
             >
               {dockItems.map((item) => (
-                <DockSlot
+                <Reorder.Item
                   key={item.id}
-                  mouseX={mouseX}
-                  baseSize={baseSize}
-                  label={item.title}
-                  href={item.url}
-                  onContextMenu={(e) => openEdit(item, e)}
+                  value={item}
+                  onDragStart={() => {
+                    isReorderingRef.current = true
+                    mouseX.set(Infinity)
+                  }}
+                  onDragEnd={() => {
+                    window.setTimeout(() => {
+                      isReorderingRef.current = false
+                    }, 90)
+                  }}
+                  className="flex shrink-0 items-end"
                 >
-                  <SiteIcon
-                    title={item.title}
-                    url={item.url}
-                    iconKey={item.iconKey}
-                    cachedFavicon={item.cachedFavicon}
-                    variant="dock"
-                  />
-                </DockSlot>
+                  <DockSlot
+                    mouseX={mouseX}
+                    baseSize={baseSize}
+                    label={item.title}
+                    href={item.url}
+                    onClick={(e) => {
+                      if (isReorderingRef.current) e.preventDefault()
+                    }}
+                    onContextMenu={(e) => openEdit(item, e)}
+                  >
+                    <SiteIcon
+                      title={item.title}
+                      url={item.url}
+                      iconKey={item.iconKey}
+                      cachedFavicon={item.cachedFavicon}
+                      variant="dock"
+                    />
+                  </DockSlot>
+                </Reorder.Item>
               ))}
-            </div>
+            </Reorder.Group>
 
             {dockItems.length > 0 && (
               <div
