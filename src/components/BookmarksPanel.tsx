@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import * as Popover from '@radix-ui/react-popover'
-import { Reorder, motion, useDragControls } from 'motion/react'
 import {
   BookmarkSimple,
+  CaretUp,
   Check,
   DotsSixVertical,
   PencilSimple,
@@ -11,12 +11,12 @@ import {
   Trash,
   X,
 } from '@phosphor-icons/react'
+import { usePanelDrag } from '../hooks/usePanelDrag'
 import { BRAND_ICON_PRESETS, detectIconKey, fetchOfflineFavicon } from '../lib/favicons'
 import { notify, truncateLabel } from '../lib/notify'
 import { normalizeUrl } from '../lib/url'
-import { clampPanelOffset } from '../lib/viewport'
 import { useDashboardStore } from '../store/useDashboardStore'
-import type { BookmarkItem } from '../types'
+import type { BookmarkItem, PanelOffset } from '../types'
 import { SiteIcon } from './SiteIcon'
 import { Select } from './ui/Select'
 
@@ -29,74 +29,9 @@ function normalizeKey(raw: string): string {
   return raw.replace(/\/+$/, '').toLowerCase()
 }
 
-interface ReorderableBookmarkRowProps {
-  bm: BookmarkItem
-  onEdit: (bm: BookmarkItem, e?: React.MouseEvent) => void
-  onDelete: (id: string) => void
-}
-
-function ReorderableBookmarkRow({ bm, onEdit, onDelete }: ReorderableBookmarkRowProps) {
-  const rowDragControls = useDragControls()
-
-  return (
-    <Reorder.Item
-      value={bm}
-      dragListener={false}
-      dragControls={rowDragControls}
-      onContextMenu={(e) => onEdit(bm, e)}
-      whileDrag={{ scale: 1.02, zIndex: 30 }}
-      className="group flex list-none items-center gap-0.5 rounded-xl"
-    >
-      <button
-        type="button"
-        onPointerDown={(e) => rowDragControls.start(e)}
-        title="Drag to reorder bookmark"
-        aria-label={`Drag to reorder ${bm.title}`}
-        className="shrink-0 cursor-grab touch-none border-0 bg-transparent p-0.5 opacity-25 transition hover:opacity-80 group-hover:opacity-55 active:cursor-grabbing"
-        style={{ color: 'var(--text-primary)' }}
-      >
-        <DotsSixVertical size={13} />
-      </button>
-
-      <a
-        href={bm.url}
-        draggable={false}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 py-1.5 text-[12.5px] font-medium transition hover:bg-[var(--surface-card-hover)] active:scale-[0.98]"
-        style={{ color: 'var(--text-primary)' }}
-      >
-        <SiteIcon
-          title={bm.title}
-          url={bm.url}
-          iconKey={bm.iconKey}
-          cachedFavicon={bm.cachedFavicon}
-          variant="row"
-        />
-        <span className="truncate">{bm.title}</span>
-      </a>
-
-      <button
-        type="button"
-        onClick={() => onEdit(bm)}
-        aria-label={`Edit ${bm.title}`}
-        className="cursor-pointer rounded-lg p-1 opacity-0 transition hover:bg-black/5 group-hover:opacity-65 hover:!opacity-100"
-      >
-        <PencilSimple size={13} />
-      </button>
-      <button
-        type="button"
-        onClick={() => onDelete(bm.id)}
-        aria-label={`Remove ${bm.title}`}
-        className="cursor-pointer rounded-lg p-1 opacity-0 transition hover:bg-black/5 group-hover:opacity-65 hover:!opacity-100"
-      >
-        <Trash size={13} />
-      </button>
-    </Reorder.Item>
-  )
-}
-
 export function BookmarksPanel() {
   const bookmarks = useDashboardStore((s) => s.bookmarks)
-  const dockItems = useDashboardStore((s) => s.dockItems)
+  const expanded = useDashboardStore((s) => s.settings.bookmarksExpanded)
   const offset = useDashboardStore((s) => s.settings.bookmarksOffset)
   const updateSettings = useDashboardStore((s) => s.updateSettings)
   const addBookmark = useDashboardStore((s) => s.addBookmark)
@@ -105,8 +40,9 @@ export function BookmarksPanel() {
   const setBookmarks = useDashboardStore((s) => s.setBookmarks)
   const addDockItem = useDashboardStore((s) => s.addDockItem)
 
-  const panelRef = useRef<HTMLElement>(null)
-  const dragControls = useDragControls()
+  const draggingIdRef = useRef<string | null>(null)
+  const [dragOverId, setDragOverId] = useState<string | null>(null)
+  const [armedDragId, setArmedDragId] = useState<string | null>(null)
 
   const [open, setOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<BookmarkItem | null>(null)
@@ -115,17 +51,19 @@ export function BookmarksPanel() {
   const [iconKey, setIconKey] = useState('auto')
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    const onResize = () => {
-      const current = useDashboardStore.getState().settings.bookmarksOffset
-      const clamped = clampPanelOffset(panelRef.current, current, current)
-      if (clamped.x !== current.x || clamped.y !== current.y) {
-        updateSettings({ bookmarksOffset: clamped })
-      }
-    }
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [updateSettings])
+  const getLatestOffset = useCallback(
+    () => useDashboardStore.getState().settings.bookmarksOffset,
+    [],
+  )
+  const commitOffset = useCallback(
+    (next: PanelOffset) => updateSettings({ bookmarksOffset: next }),
+    [updateSettings],
+  )
+  const { panelRef, handleHeaderPointerDown } = usePanelDrag({
+    offset,
+    onCommit: commitOffset,
+    getLatestOffset,
+  })
 
   const openAdd = () => {
     setEditingItem(null)
@@ -162,18 +100,10 @@ export function BookmarksPanel() {
         url: normalized,
         iconKey: detected,
       })
-      if (!detected) {
-        void fetchOfflineFavicon(normalized, 32).then((data) => {
-          if (data) updateBookmark(editingItem.id, { cachedFavicon: data })
-        })
-      }
+      if (!detected) void fetchOfflineFavicon(normalized, 32)
     } else {
-      const id = addBookmark(title, normalized, detected)
-      if (!detected) {
-        void fetchOfflineFavicon(normalized, 32).then((data) => {
-          if (data) updateBookmark(id, { cachedFavicon: data })
-        })
-      }
+      addBookmark(title, normalized, detected)
+      if (!detected) void fetchOfflineFavicon(normalized, 32)
     }
 
     setOpen(false)
@@ -187,9 +117,11 @@ export function BookmarksPanel() {
     }
   }
 
-  const isInDock =
-    editingItem !== null &&
-    dockItems.some((d) => normalizeKey(d.url) === normalizeKey(editingItem.url))
+  const isInDock = useDashboardStore((s) => {
+    if (!open || !editingItem) return false
+    const target = normalizeKey(editingItem.url)
+    return s.dockItems.some((d) => normalizeKey(d.url) === target)
+  })
 
   const handlePinToDock = () => {
     if (!editingItem || isInDock) return
@@ -199,86 +131,171 @@ export function BookmarksPanel() {
     setOpen(false)
   }
 
+  const handleDropBookmark = (targetId: string) => {
+    const sourceId = draggingIdRef.current
+    draggingIdRef.current = null
+    setDragOverId(null)
+    setArmedDragId(null)
+    if (!sourceId || sourceId === targetId) return
+    const next = [...bookmarks]
+    const fromIdx = next.findIndex((b) => b.id === sourceId)
+    const toIdx = next.findIndex((b) => b.id === targetId)
+    if (fromIdx === -1 || toIdx === -1) return
+    const [moved] = next.splice(fromIdx, 1)
+    next.splice(toIdx, 0, moved)
+    setBookmarks(next)
+  }
+
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Anchor asChild>
-        <motion.section
+        <section
           ref={panelRef}
-          drag
-          dragControls={dragControls}
-          dragListener={false}
-          dragMomentum={false}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, x: offset.x, y: offset.y }}
-          transition={{ duration: 0.28, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
-          onDragEnd={(_event, info) => {
-            const desired = {
-              x: Math.round(offset.x + info.offset.x),
-              y: Math.round(offset.y + info.offset.y),
-            }
-            const applied = {
-              x: offset.x + info.offset.x,
-              y: offset.y + info.offset.y,
-            }
-            updateSettings({
-              bookmarksOffset: clampPanelOffset(panelRef.current, desired, applied),
-            })
-          }}
-          className="glass-panel relative z-20 flex w-full max-w-[260px] flex-col rounded-2xl p-3.5"
+          className="glass-panel relative z-20 flex w-full flex-col rounded-2xl p-3.5 md:max-w-[300px]"
           aria-label="Bookmarks"
         >
           {/* Draggable Header (double-click to reset position) */}
           <div
-            onPointerDown={(e) => dragControls.start(e)}
+            onPointerDown={handleHeaderPointerDown}
             onDoubleClick={() => {
               if (offset.x !== 0 || offset.y !== 0) {
                 updateSettings({ bookmarksOffset: { x: 0, y: 0 } })
                 notify('Bookmarks snapped back')
               }
             }}
-            className="flex cursor-grab select-none items-center gap-1.5 px-0.5 pb-2.5 active:cursor-grabbing"
+            className={`flex cursor-grab select-none items-center justify-between gap-2 px-0.5 active:cursor-grabbing ${expanded ? 'pb-2.5' : 'pb-0'}`}
             title="Drag to move • Double-click to reset position"
           >
-            <DotsSixVertical size={14} className="opacity-45" />
-            <BookmarkSimple size={16} weight="regular" style={{ color: 'var(--text-primary)' }} />
-            <span className="text-[13px] font-semibold tracking-[-0.01em]">Bookmarks</span>
+            <div className="flex items-center gap-1.5">
+              <DotsSixVertical size={14} className="opacity-25" />
+              <BookmarkSimple size={16} weight="regular" style={{ color: 'var(--text-primary)' }} />
+              <span className="text-[13px] font-semibold tracking-[-0.01em]">Bookmarks</span>
+              <span className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+                • {bookmarks.length}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => updateSettings({ bookmarksExpanded: !expanded })}
+              title={expanded ? 'Collapse bookmarks' : 'Expand bookmarks'}
+              aria-label={expanded ? 'Collapse bookmarks' : 'Expand bookmarks'}
+              aria-expanded={expanded}
+              className="cursor-pointer rounded-lg p-1 opacity-70 transition hover:bg-[var(--hover-overlay)] hover:opacity-100 active:scale-95"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              <CaretUp
+                size={15}
+                weight="bold"
+                className={`transition-transform duration-200 ${expanded ? '' : 'rotate-180'}`}
+              />
+            </button>
           </div>
 
-          {bookmarks.length === 0 ? (
-            <div
-              className="glass-subcard rounded-xl px-3 py-4 text-center text-xs"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              No bookmarks yet. Press Alt+Shift+B on any page or add one below.
-            </div>
-          ) : (
-            <Reorder.Group
-              axis="y"
-              values={bookmarks}
-              onReorder={setBookmarks}
-              className="glass-scroll m-0 flex max-h-[264px] list-none flex-col gap-0.5 overflow-y-auto p-0 pr-0.5"
-            >
-              {bookmarks.map((bm) => (
-                <ReorderableBookmarkRow
-                  key={bm.id}
-                  bm={bm}
-                  onEdit={openEdit}
-                  onDelete={deleteBookmark}
-                />
-              ))}
-            </Reorder.Group>
-          )}
+          <div className="collapse-grid" data-open={expanded}>
+            <div className="collapse-inner flex flex-col">
+              {bookmarks.length === 0 ? (
+                <div
+                  className="glass-subcard rounded-xl px-3 py-4 text-center text-xs"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  No bookmarks yet. Press Alt+Shift+B on any page or add one below.
+                </div>
+              ) : (
+                <ul className="glass-scroll m-0 flex max-h-[264px] list-none flex-col gap-0.5 overflow-y-auto p-0 pr-0.5">
+                  {bookmarks.map((bm) => (
+                    <li
+                      key={bm.id}
+                      draggable={armedDragId === bm.id}
+                      onContextMenu={(e) => openEdit(bm, e)}
+                      onDragStart={(e) => {
+                        draggingIdRef.current = bm.id
+                        e.dataTransfer.effectAllowed = 'move'
+                        e.dataTransfer.setData('text/plain', bm.id)
+                      }}
+                      onDragOver={(e) => {
+                        if (!draggingIdRef.current || draggingIdRef.current === bm.id) return
+                        e.preventDefault()
+                        e.dataTransfer.dropEffect = 'move'
+                        if (dragOverId !== bm.id) setDragOverId(bm.id)
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverId === bm.id) setDragOverId(null)
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault()
+                        handleDropBookmark(bm.id)
+                      }}
+                      onDragEnd={() => {
+                        draggingIdRef.current = null
+                        setDragOverId(null)
+                        setArmedDragId(null)
+                      }}
+                      className={`group flex items-center gap-0.5 rounded-xl ${
+                        dragOverId === bm.id ? 'opacity-60' : ''
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onPointerDown={() => setArmedDragId(bm.id)}
+                        onPointerUp={() => setArmedDragId(null)}
+                        title="Drag to reorder bookmark"
+                        aria-label={`Drag to reorder ${bm.title}`}
+                        className="shrink-0 cursor-grab border-0 bg-transparent p-0.5 opacity-15 transition hover:!opacity-75 group-hover:opacity-40 active:cursor-grabbing"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        <DotsSixVertical size={13} />
+                      </button>
 
-          <button
-            type="button"
-            onClick={openAdd}
-            className="glass-subcard mt-2.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-medium active:scale-[0.98]"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            <Plus size={13} weight="bold" />
-            Add
-          </button>
-        </motion.section>
+                      <a
+                        href={bm.url}
+                        draggable={false}
+                        className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 py-1.5 text-[12.5px] font-medium transition hover:bg-[var(--surface-card-hover)] active:scale-[0.98]"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        <SiteIcon
+                          title={bm.title}
+                          url={bm.url}
+                          iconKey={bm.iconKey}
+                          cachedFavicon={bm.cachedFavicon}
+                          variant="row"
+                        />
+                        <span className="truncate">{bm.title}</span>
+                      </a>
+
+                      <button
+                        type="button"
+                        onClick={() => openEdit(bm)}
+                        aria-label={`Edit ${bm.title}`}
+                        className="cursor-pointer rounded-lg p-1.5 opacity-60 transition hover:bg-[var(--hover-overlay)] hover:!opacity-100 md:p-1 md:opacity-0 md:group-hover:opacity-65"
+                      >
+                        <PencilSimple size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteBookmark(bm.id)}
+                        aria-label={`Remove ${bm.title}`}
+                        className="cursor-pointer rounded-lg p-1.5 opacity-60 transition hover:bg-[var(--hover-overlay)] hover:!opacity-100 md:p-1 md:opacity-0 md:group-hover:opacity-65"
+                      >
+                        <Trash size={13} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <button
+                type="button"
+                onClick={openAdd}
+                className="glass-subcard mt-2.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-medium active:scale-[0.98]"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                <Plus size={13} weight="bold" />
+                Add
+              </button>
+            </div>
+          </div>
+        </section>
       </Popover.Anchor>
 
       <Popover.Portal>
@@ -286,7 +303,8 @@ export function BookmarksPanel() {
           side="bottom"
           align="end"
           sideOffset={10}
-          className="glass-solid z-50 w-[288px] rounded-2xl p-4 outline-none"
+          collisionPadding={12}
+          className="glass-solid z-50 w-[min(288px,calc(100vw-2rem))] rounded-2xl p-4 outline-none"
         >
           <div className="mb-3 flex items-center justify-between">
             <h3 className="flex items-center gap-1.5 text-sm font-semibold">
@@ -377,7 +395,7 @@ export function BookmarksPanel() {
               <button
                 type="submit"
                 className="ml-auto cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold transition-transform active:scale-95"
-                style={{ backgroundColor: 'var(--accent)', color: '#fff' }}
+                style={{ backgroundColor: 'var(--primary)', color: 'var(--on-primary)' }}
               >
                 {editingItem ? 'Save' : 'Save Bookmark'}
               </button>
