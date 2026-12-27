@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowSquareOut, BookmarkSimple, CheckCircle, MagnifyingGlass } from '@phosphor-icons/react'
 import { SEARCH_ENGINE_LABELS, buildSearchUrl, looksLikeUrl, normalizeUrl } from '../lib/url'
 import { useDashboardStore } from '../store/useDashboardStore'
@@ -10,8 +10,37 @@ export function SearchCenter() {
   const bookmarks = useDashboardStore((s) => s.bookmarks)
   const tasks = useDashboardStore((s) => s.tasks)
 
+  const inputRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
+
+  // Global keyboard shortcuts: '/' or Ctrl+K / Cmd+K focuses search; Escape clears & blurs.
+  useEffect(() => {
+    if (!showSearch) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const isEditable =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        inputRef.current?.focus()
+        inputRef.current?.select()
+        return
+      }
+
+      if (e.key === '/' && !isEditable && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        inputRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [showSearch])
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -69,16 +98,25 @@ export function SearchCenter() {
         >
           <MagnifyingGlass size={18} weight="bold" className="shrink-0 text-white/80" />
           <input
+            ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => setFocused(true)}
             onBlur={() => window.setTimeout(() => setFocused(false), 140)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                setQuery('')
+                setFocused(false)
+                inputRef.current?.blur()
+              }
+            }}
             placeholder={`Search ${SEARCH_ENGINE_LABELS[searchEngine]} or type a URL`}
             aria-label="Search or enter URL"
             className="w-full border-0 bg-transparent text-sm text-white placeholder:text-white/65 focus:outline-none"
           />
-          {query.trim() && (
+          {query.trim() ? (
             <button
               type="submit"
               aria-label="Submit search"
@@ -86,11 +124,15 @@ export function SearchCenter() {
             >
               <ArrowSquareOut size={13} weight="bold" />
             </button>
+          ) : (
+            <kbd className="hidden shrink-0 rounded-md border border-white/20 bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-white/75 sm:inline-block">
+              /
+            </kbd>
           )}
         </div>
 
         {showDropdown && (
-          <div className="glass-panel absolute top-[calc(100%+10px)] right-0 left-0 z-30 flex flex-col gap-1 rounded-2xl p-2">
+          <div className="glass-solid absolute top-[calc(100%+10px)] right-0 left-0 z-30 flex flex-col gap-1 rounded-2xl p-2">
             {matches.bookmarks.map((bm) => (
               <a
                 key={bm.id}
