@@ -123,6 +123,7 @@ export function buildThemeTokens(params: {
       sourceHex: hexFromArgb(sourceArgb),
       accentHex,
       surfaceGlass: rgba(glassSurfaceBase, 0.68),
+      surfaceSolid: rgba(glassSurfaceBase, 0.94),
       surfaceCard: rgba(cardSurfaceBase, 0.56),
       surfaceCardHover: rgba(cardSurfaceBase, 0.74),
       surfaceInput: rgba(cardSurfaceBase, 0.42),
@@ -150,6 +151,7 @@ export function buildThemeTokens(params: {
     sourceHex: hexFromArgb(sourceArgb),
     accentHex,
     surfaceGlass: rgba(glassSurfaceBase, 0.72),
+    surfaceSolid: rgba(glassSurfaceBase, 0.94),
     surfaceCard: rgba(cardSurfaceBase, 0.72),
     surfaceCardHover: rgba(cardSurfaceBase, 0.9),
     surfaceInput: rgba(cardSurfaceBase, 0.52),
@@ -235,6 +237,7 @@ export async function extractThemeFromWallpaper(params: {
 export function applyThemeTokens(tokens: ThemeTokens): void {
   const root = document.documentElement.style
   root.setProperty('--surface-glass', tokens.surfaceGlass)
+  root.setProperty('--surface-solid', tokens.surfaceSolid)
   root.setProperty('--surface-card', tokens.surfaceCard)
   root.setProperty('--surface-card-hover', tokens.surfaceCardHover)
   root.setProperty('--surface-input', tokens.surfaceInput)

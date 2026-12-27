@@ -7,7 +7,11 @@ import { FlipClock } from './components/FlipClock'
 import { ProfilePopover } from './components/ProfilePopover'
 import { SearchCenter } from './components/SearchCenter'
 import { TasksPanel } from './components/TasksPanel'
-import { drainQuickSaveInbox, subscribeToQuickSaveInbox } from './lib/inbox'
+import {
+  drainQuickSaveInbox,
+  getChromeProfileEmail,
+  subscribeToQuickSaveInbox,
+} from './lib/inbox'
 import { loadBlobAsset } from './lib/storage'
 import { applyThemeTokens, extractThemeFromWallpaper } from './lib/themeExtractor'
 import { useDashboardStore } from './store/useDashboardStore'
@@ -21,6 +25,7 @@ function App() {
 
   const [wallpaperUrl, setWallpaperUrl] = useState<string>(defaultWallpaper)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+  const [profileEmail, setProfileEmail] = useState<string | null>(null)
   const [assetVersion, setAssetVersion] = useState(0)
   const [toast, setToast] = useState<string | null>(null)
 
@@ -79,6 +84,17 @@ function App() {
       cancelled = true
     }
   }, [hydrated, assetVersion])
+
+  // Fetch Chrome profile email silently for the default avatar initial
+  useEffect(() => {
+    let cancelled = false
+    void getChromeProfileEmail().then((email) => {
+      if (!cancelled) setProfileEmail(email)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   // Revoke any active object URLs on unmount
   useEffect(() => {
@@ -190,11 +206,12 @@ function App() {
           <SearchCenter />
         </div>
 
-        {/* Bottom row: Profile (left) | macOS Dock (center) | Flip Clock (right) */}
-        <div className="flex flex-col-reverse items-center justify-between gap-4 md:flex-row md:items-end">
-          <div className="flex w-full items-center justify-between md:w-auto">
+        {/* Bottom row: true centered grid — Profile (left) | macOS Dock (dead-center) | Flip Clock (right) */}
+        <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-[1fr_auto_1fr]">
+          <div className="flex w-full items-end justify-between md:w-auto md:justify-start">
             <ProfilePopover
               avatarUrl={avatarUrl}
+              profileEmail={profileEmail}
               onWallpaperChanged={() => setAssetVersion((v) => v + 1)}
               onAvatarChanged={() => setAssetVersion((v) => v + 1)}
             />
@@ -203,11 +220,11 @@ function App() {
             </div>
           </div>
 
-          <div className="flex justify-center md:flex-1">
+          <div className="order-first flex justify-center md:order-none">
             <Dock />
           </div>
 
-          <div className="hidden md:block">
+          <div className="hidden justify-end md:flex">
             <FlipClock />
           </div>
         </div>

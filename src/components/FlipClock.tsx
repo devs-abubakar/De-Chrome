@@ -82,36 +82,41 @@ export function FlipClock() {
 
   return (
     <div className="flex select-none flex-col items-end">
-      <div
-        className="mb-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.14em]"
-        style={{
-          color: 'var(--text-primary)',
-          backgroundColor: 'var(--surface-glass)',
-          backdropFilter: 'blur(12px)',
-          border: '1px solid var(--border-glass)',
-        }}
-      >
-        {snapshot.dateLabel}
-      </div>
-
-      <div className="relative">
-        <div
-          ref={containerRef}
-          className="tick dechrome-flip flex items-center gap-2"
-          aria-label={`Current time ${snapshot.hh}:${snapshot.mm} ${use24Hour ? '' : snapshot.period}`}
-        >
-          <span data-key="hours" data-transform="pad(00)" data-view="flip" />
-          <span data-key="minutes" data-transform="pad(00)" data-view="flip" />
-        </div>
-
+      <div className="mb-2 flex items-center gap-1.5">
         {!use24Hour && (
           <span
-            className="pointer-events-none absolute bottom-1.5 left-2 z-10 text-[10px] font-bold tracking-[0.06em]"
-            style={{ color: 'var(--text-muted)' }}
+            className="rounded-full px-2.5 py-1 text-[11px] font-bold tracking-[0.12em]"
+            style={{
+              color: 'var(--text-primary)',
+              backgroundColor: 'var(--surface-solid)',
+              border: '1px solid var(--border-glass)',
+              boxShadow: 'var(--highlight-inset)',
+            }}
           >
             {snapshot.period}
           </span>
         )}
+        <div
+          className="rounded-full px-3 py-1 text-[11px] font-semibold tracking-[0.16em]"
+          style={{
+            color: 'var(--text-primary)',
+            backgroundColor: 'var(--surface-glass)',
+            backdropFilter: 'blur(14px)',
+            border: '1px solid var(--border-glass)',
+            boxShadow: 'var(--highlight-inset)',
+          }}
+        >
+          {snapshot.dateLabel}
+        </div>
+      </div>
+
+      <div
+        ref={containerRef}
+        className="tick dechrome-flip flex items-center gap-3"
+        aria-label={`Current time ${snapshot.hh}:${snapshot.mm} ${use24Hour ? '' : snapshot.period}`}
+      >
+        <span data-key="hours" data-transform="pad(00)" data-view="flip" />
+        <span data-key="minutes" data-transform="pad(00)" data-view="flip" />
       </div>
     </div>
   )

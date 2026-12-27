@@ -82,7 +82,7 @@ const DEFAULT_DOCK_ITEMS: DockItem[] = [
 ]
 
 const DEFAULT_SETTINGS: ProfileSettings = {
-  name: 'Local Profile',
+  name: '',
   avatarKey: null,
   wallpaperPreset: 'default',
   customWallpaperKey: null,
@@ -95,6 +95,8 @@ const DEFAULT_SETTINGS: ProfileSettings = {
   searchEngine: 'google',
   tasksPinned: true,
   use24Hour: false,
+  tasksOffset: { x: 0, y: 0 },
+  bookmarksOffset: { x: 0, y: 0 },
 }
 
 interface DashboardState {
@@ -315,7 +317,15 @@ export const useDashboardStore = create<DashboardState>()(
         themeTokens: state.themeTokens,
       }),
       onRehydrateStorage: () => (state) => {
-        state?.setHydrated(true)
+        if (state) {
+          // Ensure newly added settings fields exist for users upgrading from earlier state
+          state.updateSettings({
+            tasksOffset: state.settings.tasksOffset ?? { x: 0, y: 0 },
+            bookmarksOffset: state.settings.bookmarksOffset ?? { x: 0, y: 0 },
+            name: state.settings.name === 'Local Profile' ? '' : (state.settings.name ?? ''),
+          })
+          state.setHydrated(true)
+        }
       },
     },
   ),
