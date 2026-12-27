@@ -5,7 +5,7 @@ import {
   sourceColorFromImage,
   themeFromSourceColor,
 } from '@material/material-color-utilities'
-import type { GlassMode, ThemeTokens } from '../types'
+import type { GlassMode, ThemeTokens, WallpaperKind } from '../types'
 
 interface Rgb {
   r: number
@@ -191,16 +191,79 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
+function captureVideoFrame(src: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement('video')
+    video.muted = true
+    video.playsInline = true
+    video.preload = 'auto'
+    video.crossOrigin = 'anonymous'
+
+    let settled = false
+    const finish = (err: Error | null, dataUrl?: string) => {
+      if (settled) return
+      settled = true
+      video.pause()
+      video.removeAttribute('src')
+      video.load()
+      if (err || !dataUrl) reject(err ?? new Error('Could not capture video frame'))
+      else resolve(dataUrl)
+    }
+
+    const draw = () => {
+      const maxDim = 160
+      const vw = video.videoWidth || 160
+      const vh = video.videoHeight || 90
+      const ratio = Math.min(1, maxDim / Math.max(vw, vh))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(vw * ratio))
+      canvas.height = Math.max(1, Math.round(vh * ratio))
+      const ctx = canvas.getContext('2d')
+      if (!ctx) {
+        finish(new Error('No 2D canvas context'))
+        return
+      }
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+      try {
+        finish(null, canvas.toDataURL('image/jpeg', 0.8))
+      } catch (err) {
+        finish(err instanceof Error ? err : new Error('Canvas tainted'))
+      }
+    }
+
+    video.onloadeddata = () => {
+      const targetTime = Math.min(0.15, (video.duration || 0) * 0.1)
+      if (targetTime > 0 && Number.isFinite(targetTime)) {
+        video.currentTime = targetTime
+      } else {
+        draw()
+      }
+    }
+    video.onseeked = draw
+    video.onerror = () => finish(new Error('Failed to load wallpaper video'))
+    video.src = src
+  })
+}
+
 export async function extractThemeFromWallpaper(params: {
   imageSrc: string
+  mediaKind?: WallpaperKind
   glassMode: GlassMode
   autoTheme: boolean
   manualAccent: string
   tintStrength: number
 }): Promise<ThemeTokens> {
-  const { imageSrc, glassMode, autoTheme, manualAccent, tintStrength } = params
+  const {
+    imageSrc,
+    mediaKind = 'image',
+    glassMode,
+    autoTheme,
+    manualAccent,
+    tintStrength,
+  } = params
   try {
-    const img = await loadImage(imageSrc)
+    const resolvedSrc = mediaKind === 'video' ? await captureVideoFrame(imageSrc) : imageSrc
+    const img = await loadImage(resolvedSrc)
     const luminance = measureImageLuminance(img)
     const isDark =
       glassMode === 'auto' ? luminance < 0.46 : glassMode === 'dark'
