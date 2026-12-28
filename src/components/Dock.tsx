@@ -374,54 +374,56 @@ export function Dock() {
             style={{ height: dockHeight, maxWidth: maxDockWidth }}
             className="glass-panel dock-nav rounded-2xl"
           >
-            <div
-              ref={itemsWrapRef}
-              className={`flex min-w-0 items-end gap-2.5 ${
-                needsScroll ? 'glass-scroll overflow-x-auto pb-0.5' : 'overflow-visible'
-              }`}
-            >
-              {dockItems.map((item, idx) => (
-                <a
-                  key={item.id}
-                  href={item.url}
-                  draggable={false}
-                  aria-label={item.title}
-                  onPointerDown={(e) => handleItemPointerDown(idx, e)}
-                  onClick={(e) => {
-                    if (suppressClickRef.current) e.preventDefault()
-                  }}
-                  onContextMenu={(e) => openEdit(item, e)}
-                  className="dock-item-wrap dock-reorder-item relative shrink-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
-                >
-                  <div className="dock-slot">
-                    <span
-                      className="dock-tooltip glass-solid rounded-lg px-2.5 py-1 text-[11px] font-medium"
-                      style={{ color: 'var(--text-primary)' }}
-                    >
-                      {item.title}
-                    </span>
-                    <span className="dock-slot-shadow" aria-hidden="true" />
-                    <div className="relative z-10 h-full w-full transition-transform active:scale-95">
-                      <SiteIcon
-                        title={item.title}
-                        url={item.url}
-                        iconKey={item.iconKey}
-                        cachedFavicon={item.cachedFavicon}
-                        variant="dock"
-                        tinted={tintedDockIcons}
-                      />
-                    </div>
-                  </div>
-                </a>
-              ))}
-            </div>
-
             {dockItems.length > 0 && (
-              <div
-                className="mb-2 h-7 w-px shrink-0"
-                style={{ backgroundColor: 'var(--outline-variant)' }}
-                aria-hidden="true"
-              />
+              <>
+                <div
+                  ref={itemsWrapRef}
+                  className={`flex min-w-0 items-end gap-2.5 ${
+                    needsScroll ? 'glass-scroll overflow-x-auto pb-0.5' : 'overflow-visible'
+                  }`}
+                >
+                  {dockItems.map((item, idx) => (
+                    <a
+                      key={item.id}
+                      href={item.url}
+                      draggable={false}
+                      aria-label={item.title}
+                      onPointerDown={(e) => handleItemPointerDown(idx, e)}
+                      onClick={(e) => {
+                        if (suppressClickRef.current) e.preventDefault()
+                      }}
+                      onContextMenu={(e) => openEdit(item, e)}
+                      className="dock-item-wrap dock-reorder-item relative shrink-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+                    >
+                      <div className="dock-slot">
+                        <span
+                          className="dock-tooltip glass-solid rounded-lg px-2.5 py-1 text-[11px] font-medium"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {item.title}
+                        </span>
+                        <span className="dock-slot-shadow" aria-hidden="true" />
+                        <div className="relative z-10 h-full w-full transition-transform active:scale-95">
+                          <SiteIcon
+                            title={item.title}
+                            url={item.url}
+                            iconKey={item.iconKey}
+                            cachedFavicon={item.cachedFavicon}
+                            variant="dock"
+                            tinted={tintedDockIcons}
+                          />
+                        </div>
+                      </div>
+                    </a>
+                  ))}
+                </div>
+
+                <div
+                  className="mb-2 h-7 w-px shrink-0"
+                  style={{ backgroundColor: 'var(--outline-variant)' }}
+                  aria-hidden="true"
+                />
+              </>
             )}
 
             <button
