@@ -3,6 +3,7 @@ import defaultWallpaper from './assets/base_image.webp'
 import { BookmarksPanel } from './components/BookmarksPanel'
 import { Dock } from './components/Dock'
 import { FlipClock } from './components/FlipClock'
+import { PagesBar } from './components/PagesBar'
 import { ProfilePopover } from './components/ProfilePopover'
 import { SearchCenter } from './components/SearchCenter'
 import { TasksPanel } from './components/TasksPanel'
@@ -26,6 +27,7 @@ import { useDashboardStore } from './store/useDashboardStore'
 
 function App() {
   const hydrated = useDashboardStore((s) => s.hydrated)
+  const activePageId = useDashboardStore((s) => s.activePageId)
   const wallpaperPreset = useDashboardStore((s) => s.settings.wallpaperPreset)
   const wallpaperKind = useDashboardStore((s) => s.settings.wallpaperKind)
   const wallpaperPaused = useDashboardStore((s) => s.settings.wallpaperPaused)
@@ -288,8 +290,8 @@ function App() {
   useEffect(() => {
     if (!hydrated) return
     const collectActiveUrls = () => {
-      const { bookmarks, dockItems } = useDashboardStore.getState()
-      return [...bookmarks.map((b) => b.url), ...dockItems.map((d) => d.url)]
+      const { pages } = useDashboardStore.getState()
+      return pages.flatMap((p) => [...p.bookmarks.map((b) => b.url), ...p.dockItems.map((d) => d.url)])
     }
 
     const idleId =
@@ -399,15 +401,19 @@ function App() {
           <SearchCenter />
         </div>
 
-        <div className="area-tasks">
+        <div className="area-pages">
+          <PagesBar />
+        </div>
+
+        <div key={`tasks-${activePageId}`} className="area-tasks page-swap">
           <TasksPanel />
         </div>
 
-        <div className="area-bookmarks">
+        <div key={`bookmarks-${activePageId}`} className="area-bookmarks page-swap">
           <BookmarksPanel />
         </div>
 
-        <div className="area-dock">
+        <div key={`dock-${activePageId}`} className="area-dock page-swap">
           <Dock />
         </div>
 

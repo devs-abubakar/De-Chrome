@@ -31,6 +31,14 @@ export interface DockItem {
   cachedFavicon?: string
 }
 
+export interface DashboardPage {
+  id: string
+  name: string
+  tasks: TaskItem[]
+  bookmarks: BookmarkItem[]
+  dockItems: DockItem[]
+}
+
 export type GlassMode = 'auto' | 'light' | 'dark'
 export type SearchEngine = 'google' | 'duckduckgo' | 'brave'
 export type WallpaperKind = 'image' | 'video'
@@ -137,5 +145,7 @@ export interface BackupPayload {
   tasks: TaskItem[]
   bookmarks: BookmarkItem[]
   dockItems: DockItem[]
+  pages?: DashboardPage[]
+  activePageId?: string
   settings: Omit<ProfileSettings, 'avatarKey' | 'customWallpaperKey'>
 }
