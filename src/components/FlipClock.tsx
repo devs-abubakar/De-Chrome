@@ -74,6 +74,7 @@ function FlipUnit({ value, prevValue, flipKey }: FlipUnitProps) {
 
 export function FlipClock() {
   const use24Hour = useDashboardStore((s) => s.settings.use24Hour)
+  const tintedDockIcons = useDashboardStore((s) => s.settings.tintedDockIcons)
   const [state, setState] = useState<{
     current: TimeSnapshot
     prev: TimeSnapshot
@@ -146,13 +147,15 @@ export function FlipClock() {
   const { current, prev, hourKey, minKey } = state
 
   return (
-    <div className="flex select-none flex-col items-end">
+    <div
+      className="flip-clock flex select-none flex-col items-end"
+      data-tinted={tintedDockIcons ? 'true' : 'false'}
+    >
       <div className="mb-2 flex items-center gap-1.5">
         {!use24Hour && (
           <span
-            className="rounded-full px-2.5 py-1 text-[11px] font-bold tracking-[0.12em]"
+            className="flip-badge rounded-full px-2.5 py-1 text-[11px] font-bold tracking-[0.12em]"
             style={{
-              color: 'var(--text-primary)',
               backgroundColor: 'var(--surface-solid)',
               border: '1px solid var(--border-glass)',
               boxShadow: 'var(--highlight-inset)',
@@ -162,9 +165,8 @@ export function FlipClock() {
           </span>
         )}
         <div
-          className="rounded-full px-3 py-1 text-[11px] font-semibold tracking-[0.16em]"
+          className="flip-badge rounded-full px-3 py-1 text-[11px] font-semibold tracking-[0.16em]"
           style={{
-            color: 'var(--text-primary)',
             backgroundColor: 'var(--surface-solid)',
             border: '1px solid var(--border-glass)',
             boxShadow: 'var(--highlight-inset)',

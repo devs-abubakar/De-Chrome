@@ -255,6 +255,23 @@
   opacity: 0 !important;
 }
 
+.flip-badge {
+  color: var(--text-primary);
+  transition:
+    color 220ms ease,
+    border-color 220ms ease,
+    background-color 300ms ease;
+}
+
+.flip-clock[data-tinted='true'] .flip-half,
+.flip-clock[data-tinted='true'] .flip-badge {
+  color: var(--secondary);
+}
+
+.flip-clock[data-tinted='true'] .flip-badge {
+  border-color: color-mix(in srgb, var(--outline) 45%, transparent) !important;
+}
+
 /* Pure CSS-3D Split-Flap Clock (replaces 129 KB @pqina/flip; zero blur layers) */
 .flip-unit {
   position: relative;
