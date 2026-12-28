@@ -80,7 +80,8 @@ export function getMonogram(title: string, url: string): string {
 
 const FAVICON_CACHE_NAME = 'dechrome-favicons-v1'
 const FAVICON_URL_PREFIX = '/__dechrome_favicon__/'
-const FAVICON_META_KEY = 'dechrome-favicon-meta-v1'
+const FAVICON_META_KEY = 'dechrome-favicon-meta-v2'
+const LEGACY_META_KEY = 'dechrome-favicon-meta-v1'
 const LEGACY_IDB_PREFIX = 'favicon:'
 const DEV_BLOB_PREFIX = 'favicon-webp:'
 const FAVICON_TARGET_SIZE = 64
@@ -447,10 +448,22 @@ export async function fetchOfflineFavicon(
       }
     }
 
-    // 3. Single-host online fallback (DuckDuckGo) if missing or tiny (< 32px)
+    // 3. Single-host online fallback (DuckDuckGo) if missing or tiny (< 32px).
+    // DuckDuckGo keys icons by exact host (e.g. www.awwwards.com vs awwwards.com),
+    // so try raw host, normalized host, and the www. variant while storing once.
     if (online) {
-      const ddgUrl = `https://icons.duckduckgo.com/ip3/${encodeURIComponent(host)}.ico`
-      consider(await fetchCandidate(ddgUrl))
+      let rawHost = host
+      try {
+        rawHost = new URL(pageUrl).hostname.toLowerCase().replace(/\.$/, '')
+      } catch {
+        // Keep normalized host
+      }
+      const altHost = host.startsWith('www.') ? host.slice(4) : `www.${host}`
+      const ddgHosts = Array.from(new Set([rawHost, host, altHost].filter(Boolean)))
+      for (const ddgHost of ddgHosts) {
+        const ddgUrl = `https://icons.duckduckgo.com/ip3/${encodeURIComponent(ddgHost)}.ico`
+        if (consider(await fetchCandidate(ddgUrl))) break
+      }
     }
 
     if (best) {
@@ -563,6 +576,10 @@ export async function pruneFaviconCache(activeUrls: string[]): Promise<void> {
     const allKeys = await keys()
     for (const key of allKeys) {
       if (typeof key !== 'string') continue
+      if (key === LEGACY_META_KEY) {
+        await del(key)
+        continue
+      }
       if (key.startsWith(DEV_BLOB_PREFIX)) {
         const host = key.slice(DEV_BLOB_PREFIX.length)
         if (!activeHosts.has(host)) {
