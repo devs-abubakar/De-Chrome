@@ -255,6 +255,63 @@
   opacity: 0 !important;
 }
 
+/* Reusable smooth sliding hover & click highlight pill */
+.sliding-pill {
+  --slide-duration: 300ms;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, width, height, opacity;
+  transition:
+    transform var(--slide-duration) cubic-bezier(0.22, 1, 0.36, 1),
+    width var(--slide-duration) cubic-bezier(0.22, 1, 0.36, 1),
+    height var(--slide-duration) cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease;
+}
+
+.sliding-pill[data-visible='true'] {
+  opacity: 1;
+}
+
+.sliding-pill[data-instant='true'] {
+  transition: opacity 160ms ease !important;
+}
+
+.sliding-pill-active {
+  background-color: var(--surface-card-hover);
+  border: 1px solid color-mix(in srgb, var(--outline) 56%, transparent);
+  box-shadow:
+    var(--highlight-inset),
+    0 6px 18px -10px var(--shadow-tint);
+}
+
+.sliding-pill[data-pressed='true'] {
+  border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+  box-shadow:
+    var(--highlight-inset),
+    0 4px 12px -8px var(--shadow-tint);
+}
+
+.sliding-pill-hover[data-tone='tab'] {
+  background-color: var(--hover-overlay);
+  border: 1px solid color-mix(in srgb, var(--outline) 32%, transparent);
+  box-shadow: var(--highlight-inset);
+}
+
+.sliding-pill-hover[data-tone='row'] {
+  background-color: var(--surface-card-hover);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--highlight-inset);
+}
+
+[data-slide-container] > [data-slide-key] {
+  position: relative;
+  z-index: 1;
+}
+
 .dock-tinted-tile {
   border-color: color-mix(in srgb, var(--outline) 48%, transparent);
 }
@@ -613,6 +670,7 @@
   .glass-solid,
   .glass-subcard,
   .dock-slot,
+  .sliding-pill,
   .collapse-grid {
     transition-duration: 0.01ms !important;
   }
