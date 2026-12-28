@@ -3,6 +3,7 @@ import defaultWallpaper from './assets/base_image.webp'
 import { BookmarksPanel } from './components/BookmarksPanel'
 import { Dock } from './components/Dock'
 import { FlipClock } from './components/FlipClock'
+import { PagesBar } from './components/PagesBar'
 import { ProfilePopover } from './components/ProfilePopover'
 import { SearchCenter } from './components/SearchCenter'
 import { TasksPanel } from './components/TasksPanel'
@@ -288,8 +289,8 @@ function App() {
   useEffect(() => {
     if (!hydrated) return
     const collectActiveUrls = () => {
-      const { bookmarks, dockItems } = useDashboardStore.getState()
-      return [...bookmarks.map((b) => b.url), ...dockItems.map((d) => d.url)]
+      const { pages } = useDashboardStore.getState()
+      return pages.flatMap((p) => [...p.bookmarks.map((b) => b.url), ...p.dockItems.map((d) => d.url)])
     }
 
     const idleId =
@@ -397,6 +398,10 @@ function App() {
 
         <div className="area-search">
           <SearchCenter />
+        </div>
+
+        <div className="area-pages">
+          <PagesBar />
         </div>
 
         <div className="area-tasks">
