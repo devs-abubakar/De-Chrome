@@ -524,12 +524,25 @@
   .dashboard-grid {
     gap: 1.5rem;
     padding: 1.75rem;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: auto 1fr auto;
     grid-template-areas:
-      'tasks search bookmarks'
-      '. . .'
-      'profile dock clock';
+      'tasks bookmarks'
+      'search search'
+      'profile clock';
+  }
+
+  .area-dock {
+    grid-area: auto;
+    position: absolute;
+    inset-inline: 0;
+    bottom: 1.75rem;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  .area-dock > * {
+    pointer-events: auto;
   }
 
   .area-profile {
