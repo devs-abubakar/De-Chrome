@@ -255,6 +255,20 @@
   opacity: 0 !important;
 }
 
+.dock-tinted-tile {
+  border-color: color-mix(in srgb, var(--outline) 48%, transparent);
+}
+
+/* Remove baked-in white borders/backgrounds on tinted raster logos in light mode */
+[data-glass-mode='light'] .dock-tinted-img {
+  filter: grayscale(1) brightness(1.06) contrast(1.3);
+  mix-blend-mode: multiply;
+}
+
+[data-glass-mode='dark'] .dock-tinted-img {
+  filter: grayscale(1) contrast(1.25);
+}
+
 .flip-badge {
   color: var(--text-primary);
   transition:

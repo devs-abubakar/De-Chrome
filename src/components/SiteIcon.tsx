@@ -96,10 +96,9 @@ export function SiteIcon({
       if (tinted) {
         return (
           <div
-            className="flex h-full w-full items-center justify-center rounded-[22%] border transition-colors"
+            className="dock-tinted-tile flex h-full w-full items-center justify-center rounded-[22%] border transition-colors"
             style={{
               backgroundColor: 'var(--primary-container)',
-              borderColor: 'var(--outline-variant)',
               boxShadow: '0 6px 16px -6px var(--shadow-tint)',
             }}
           >
@@ -127,10 +126,12 @@ export function SiteIcon({
     if (effectiveFavicon) {
       return (
         <div
-          className="flex h-full w-full items-center justify-center overflow-hidden rounded-[22%] border"
+          className={`flex h-full w-full items-center justify-center overflow-hidden rounded-[22%] border ${
+            tinted ? 'dock-tinted-tile' : ''
+          }`}
           style={{
             backgroundColor: tinted ? 'var(--primary-container)' : 'var(--surface-solid)',
-            borderColor: 'var(--outline-variant)',
+            borderColor: tinted ? undefined : 'var(--outline-variant)',
             boxShadow: '0 6px 16px -6px var(--shadow-tint)',
           }}
         >
@@ -140,7 +141,7 @@ export function SiteIcon({
             decoding="async"
             loading="lazy"
             onError={handleImgError}
-            className={`h-[62%] w-[62%] object-contain ${tinted ? 'grayscale contrast-125' : ''}`}
+            className={`h-[62%] w-[62%] object-contain ${tinted ? 'dock-tinted-img' : ''}`}
             draggable={false}
           />
         </div>
@@ -149,11 +150,13 @@ export function SiteIcon({
 
     return (
       <div
-        className="flex h-full w-full items-center justify-center rounded-[22%] border text-base font-semibold"
+        className={`flex h-full w-full items-center justify-center rounded-[22%] border text-base font-semibold ${
+          tinted ? 'dock-tinted-tile' : ''
+        }`}
         style={{
           backgroundColor: tinted ? 'var(--primary-container)' : 'var(--surface-card-hover)',
           color: tinted ? 'var(--on-primary-container)' : 'var(--text-primary)',
-          borderColor: 'var(--outline-variant)',
+          borderColor: tinted ? undefined : 'var(--outline-variant)',
           boxShadow: '0 6px 16px -6px var(--shadow-tint)',
         }}
       >
