@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react'
 import { BRAND_ICON_PATHS } from '../lib/brandIcons'
-import { detectIconKey, fetchOfflineFavicon, getBrandPreset, getMonogram } from '../lib/favicons'
+import {
+  detectIconKey,
+  fetchOfflineFavicon,
+  getBrandPreset,
+  getMonogram,
+  subscribeFaviconUpdates,
+} from '../lib/favicons'
+import { getHostname } from '../lib/url'
 
 interface BrandSvgProps {
   path: string
@@ -45,31 +52,53 @@ export function SiteIcon({
   const resolvedKey = detectIconKey(url, iconKey)
   const preset = getBrandPreset(resolvedKey)
   const svgPath = resolvedKey ? BRAND_ICON_PATHS[resolvedKey] : undefined
-  const [idbFavicon, setIdbFavicon] = useState<string | null>(null)
-  const effectiveFavicon = cachedFavicon || idbFavicon
+  const host = getHostname(url).toLowerCase().replace(/\.$/, '')
 
-  // Load custom favicon lazily from its dedicated IDB key when no bundled brand icon matches
+  const [resolved, setResolved] = useState<{ host: string; src: string | null; failed: boolean }>({
+    host,
+    src: null,
+    failed: false,
+  })
+
+  // Load normalized 64x64 WebP logo from shared Cache API (zero base64 state in React)
   useEffect(() => {
-    if (svgPath || cachedFavicon) return
+    if (svgPath || cachedFavicon || !host) return
     let cancelled = false
-    const size = variant === 'dock' ? 64 : 32
-    void fetchOfflineFavicon(url, size).then((data) => {
-      if (!cancelled && data) setIdbFavicon(data)
+
+    const unsubscribe = subscribeFaviconUpdates((updatedHost, nextSrc) => {
+      if (updatedHost === host && !cancelled) {
+        setResolved({ host, src: nextSrc, failed: !nextSrc })
+      }
     })
+
+    void fetchOfflineFavicon(url).then((src) => {
+      if (!cancelled) {
+        setResolved({ host, src, failed: false })
+      }
+    })
+
     return () => {
       cancelled = true
+      unsubscribe()
     }
-  }, [svgPath, cachedFavicon, url, variant])
+  }, [svgPath, cachedFavicon, url, host])
+
+  const effectiveFavicon =
+    cachedFavicon ||
+    (resolved.host === host && !resolved.failed ? resolved.src : null)
+
+  const handleImgError = () => {
+    setResolved({ host, src: null, failed: true })
+  }
 
   if (variant === 'dock') {
     if (svgPath && preset) {
       if (tinted) {
         return (
           <div
-            className="flex h-full w-full items-center justify-center rounded-[22%] border transition-colors"
+            className="dock-tinted-tile flex h-full w-full items-center justify-center rounded-[22%] border transition-colors"
             style={{
               backgroundColor: 'var(--primary-container)',
-              borderColor: 'var(--outline-variant)',
               boxShadow: '0 6px 16px -6px var(--shadow-tint)',
             }}
           >
@@ -97,17 +126,22 @@ export function SiteIcon({
     if (effectiveFavicon) {
       return (
         <div
-          className="flex h-full w-full items-center justify-center overflow-hidden rounded-[22%] border"
+          className={`flex h-full w-full items-center justify-center overflow-hidden rounded-[22%] border ${
+            tinted ? 'dock-tinted-tile' : ''
+          }`}
           style={{
             backgroundColor: tinted ? 'var(--primary-container)' : 'var(--surface-solid)',
-            borderColor: 'var(--outline-variant)',
+            borderColor: tinted ? undefined : 'var(--outline-variant)',
             boxShadow: '0 6px 16px -6px var(--shadow-tint)',
           }}
         >
           <img
             src={effectiveFavicon}
             alt=""
-            className={`h-[62%] w-[62%] object-contain ${tinted ? 'grayscale contrast-125' : ''}`}
+            decoding="async"
+            loading="lazy"
+            onError={handleImgError}
+            className={`h-[62%] w-[62%] object-contain ${tinted ? 'dock-tinted-img' : ''}`}
             draggable={false}
           />
         </div>
@@ -116,11 +150,13 @@ export function SiteIcon({
 
     return (
       <div
-        className="flex h-full w-full items-center justify-center rounded-[22%] border text-base font-semibold"
+        className={`flex h-full w-full items-center justify-center rounded-[22%] border text-base font-semibold ${
+          tinted ? 'dock-tinted-tile' : ''
+        }`}
         style={{
           backgroundColor: tinted ? 'var(--primary-container)' : 'var(--surface-card-hover)',
           color: tinted ? 'var(--on-primary-container)' : 'var(--text-primary)',
-          borderColor: 'var(--outline-variant)',
+          borderColor: tinted ? undefined : 'var(--outline-variant)',
           boxShadow: '0 6px 16px -6px var(--shadow-tint)',
         }}
       >
@@ -157,6 +193,9 @@ export function SiteIcon({
       <img
         src={effectiveFavicon}
         alt=""
+        decoding="async"
+        loading="lazy"
+        onError={handleImgError}
         className="h-4 w-4 shrink-0 rounded-[4px] object-contain"
         draggable={false}
       />

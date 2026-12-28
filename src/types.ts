@@ -128,6 +128,7 @@ export interface QuickSaveEntry {
   url: string
   title: string
   savedAt: number
+  favIconUrl?: string
 }
 
 export interface BackupPayload {

@@ -1,7 +1,12 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { deleteBlobAsset, idbStateStorage } from '../lib/storage'
-import { migrateLegacyFavicon } from '../lib/favicons'
+import {
+  detectIconKey,
+  fetchOfflineFavicon,
+  migrateLegacyFavicon,
+  pruneFaviconCache,
+} from '../lib/favicons'
 import { notifyUndo } from '../lib/notify'
 import {
   DEFAULT_THEME_TOKENS,
@@ -321,6 +326,15 @@ export const useDashboardStore = create<DashboardState>()(
         }
         if (added.length > 0) {
           set((state) => ({ bookmarks: [...added, ...state.bookmarks] }))
+          for (const entry of entries) {
+            const normalized = entry.url.replace(/\/+$/, '')
+            if (
+              !detectIconKey(entry.url) &&
+              added.some((b) => b.url.replace(/\/+$/, '') === normalized)
+            ) {
+              void fetchOfflineFavicon(entry.url, { preferredIconUrl: entry.favIconUrl })
+            }
+          }
         }
         return added.length
       },
@@ -406,6 +420,7 @@ export const useDashboardStore = create<DashboardState>()(
         if (avatarKey) await deleteBlobAsset(avatarKey)
         if (customWallpaperKey) await deleteBlobAsset(customWallpaperKey)
         if (wallpaperPosterKey) await deleteBlobAsset(wallpaperPosterKey)
+        await pruneFaviconCache([])
         writeCachedThemeTokens(DEFAULT_THEME_TOKENS)
         set({
           tasks: DEFAULT_TASKS,
