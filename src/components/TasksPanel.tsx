@@ -148,11 +148,16 @@ export function TasksPanel() {
             notify('Tasks snapped back')
           }
         }}
-        className={`flex cursor-grab select-none items-center justify-between gap-2 px-0.5 active:cursor-grabbing ${expanded ? 'pb-2.5' : 'pb-0'}`}
+        className={`group/header flex cursor-grab select-none items-center justify-between gap-2 px-0.5 active:cursor-grabbing ${expanded ? 'pb-2.5' : 'pb-0'}`}
         title="Drag to move • Double-click to reset position"
       >
         <div className="flex items-center gap-1.5">
-          <DotsSixVertical size={14} className="opacity-25" />
+          <DotsSixVertical
+            size={15}
+            weight="bold"
+            className="opacity-55 transition group-hover/header:opacity-90"
+            style={{ color: 'var(--text-primary)' }}
+          />
           <CheckCircle size={17} weight="regular" style={{ color: 'var(--text-primary)' }} />
           <span className="text-[13px] font-semibold tracking-[-0.01em]">Tasks</span>
           <span className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
@@ -291,10 +296,10 @@ export function TasksPanel() {
                                 onPointerUp={() => setArmedDragId(null)}
                                 title="Drag to reorder task"
                                 aria-label="Drag to reorder task"
-                                className="mt-0.5 shrink-0 cursor-grab border-0 bg-transparent p-0 opacity-15 transition hover:!opacity-75 group-hover:opacity-40 active:cursor-grabbing"
+                                className="mt-0.5 shrink-0 cursor-grab border-0 bg-transparent p-0 opacity-45 transition hover:!opacity-95 group-hover:opacity-80 active:cursor-grabbing"
                                 style={{ color: 'var(--text-primary)' }}
                               >
-                                <DotsSixVertical size={13} />
+                                <DotsSixVertical size={14} weight="bold" />
                               </button>
 
                               <button
