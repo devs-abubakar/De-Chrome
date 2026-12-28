@@ -7,7 +7,11 @@ import { ProfilePopover } from './components/ProfilePopover'
 import { SearchCenter } from './components/SearchCenter'
 import { TasksPanel } from './components/TasksPanel'
 import { Toaster } from './components/ui/Sonner'
-import { evictFaviconMemo } from './lib/favicons'
+import {
+  ensureFaviconsForUrls,
+  evictFaviconMemo,
+  pruneFaviconCache,
+} from './lib/favicons'
 import {
   drainQuickSaveInbox,
   getChromeApi,
@@ -279,6 +283,38 @@ function App() {
     setExtractedPalette,
     setThemeTokens,
   ])
+
+  // Prune orphaned/legacy favicon entries on startup and retry missing icons when reconnecting
+  useEffect(() => {
+    if (!hydrated) return
+    const collectActiveUrls = () => {
+      const { bookmarks, dockItems } = useDashboardStore.getState()
+      return [...bookmarks.map((b) => b.url), ...dockItems.map((d) => d.url)]
+    }
+
+    const idleId =
+      typeof window.requestIdleCallback === 'function'
+        ? window.requestIdleCallback(() => {
+            void pruneFaviconCache(collectActiveUrls())
+          })
+        : window.setTimeout(() => {
+            void pruneFaviconCache(collectActiveUrls())
+          }, 1500)
+
+    const onOnline = () => {
+      void ensureFaviconsForUrls(collectActiveUrls())
+    }
+    window.addEventListener('online', onOnline)
+
+    return () => {
+      if (typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId)
+      } else {
+        window.clearTimeout(idleId)
+      }
+      window.removeEventListener('online', onOnline)
+    }
+  }, [hydrated])
 
   // Wire Chrome extension quick-save inbox (public/background.js) into Bookmarks
   useEffect(() => {
