@@ -345,10 +345,10 @@ export function Dock() {
         url: normalized,
         iconKey: detected,
       })
-      if (!detected) void fetchOfflineFavicon(normalized, 64)
+      if (!detected) void fetchOfflineFavicon(normalized)
     } else {
       addDockItem(form.title, normalized, detected)
-      if (!detected) void fetchOfflineFavicon(normalized, 64)
+      if (!detected) void fetchOfflineFavicon(normalized)
     }
     setPopoverOpen(false)
     setError(null)
