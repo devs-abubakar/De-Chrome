@@ -27,6 +27,7 @@ import { useDashboardStore } from './store/useDashboardStore'
 
 function App() {
   const hydrated = useDashboardStore((s) => s.hydrated)
+  const activePageId = useDashboardStore((s) => s.activePageId)
   const wallpaperPreset = useDashboardStore((s) => s.settings.wallpaperPreset)
   const wallpaperKind = useDashboardStore((s) => s.settings.wallpaperKind)
   const wallpaperPaused = useDashboardStore((s) => s.settings.wallpaperPaused)
@@ -404,15 +405,15 @@ function App() {
           <PagesBar />
         </div>
 
-        <div className="area-tasks">
+        <div key={`tasks-${activePageId}`} className="area-tasks page-swap">
           <TasksPanel />
         </div>
 
-        <div className="area-bookmarks">
+        <div key={`bookmarks-${activePageId}`} className="area-bookmarks page-swap">
           <BookmarksPanel />
         </div>
 
-        <div className="area-dock">
+        <div key={`dock-${activePageId}`} className="area-dock page-swap">
           <Dock />
         </div>
 
