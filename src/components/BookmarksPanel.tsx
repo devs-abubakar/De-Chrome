@@ -100,10 +100,10 @@ export function BookmarksPanel() {
         url: normalized,
         iconKey: detected,
       })
-      if (!detected) void fetchOfflineFavicon(normalized, 32)
+      if (!detected) void fetchOfflineFavicon(normalized)
     } else {
       addBookmark(title, normalized, detected)
-      if (!detected) void fetchOfflineFavicon(normalized, 32)
+      if (!detected) void fetchOfflineFavicon(normalized)
     }
 
     setOpen(false)
