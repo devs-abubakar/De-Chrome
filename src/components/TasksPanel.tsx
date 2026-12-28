@@ -17,9 +17,24 @@ import type { PanelOffset, TaskItem, TaskTag } from '../types'
 import { Select } from './ui/Select'
 
 const TAG_TONE_OPTIONS = [
-  { value: 'high', label: 'Red' },
-  { value: 'due', label: 'Amber' },
-  { value: 'low', label: 'Accent' },
+  {
+    value: 'high',
+    label: 'High',
+    swatch: 'var(--danger-soft)',
+    swatchBorder: 'color-mix(in srgb, var(--danger-text) 45%, transparent)',
+  },
+  {
+    value: 'due',
+    label: 'Due',
+    swatch: 'var(--warn-soft)',
+    swatchBorder: 'color-mix(in srgb, var(--warn-text) 45%, transparent)',
+  },
+  {
+    value: 'low',
+    label: 'Low',
+    swatch: 'var(--accent-soft)',
+    swatchBorder: 'color-mix(in srgb, var(--accent-text) 45%, transparent)',
+  },
 ]
 
 function getTagStyle(tone?: TaskTag) {
@@ -262,7 +277,7 @@ export function TasksPanel() {
                                   options={TAG_TONE_OPTIONS}
                                   size="sm"
                                   ariaLabel="Tag color"
-                                  className="w-[86px]"
+                                  className="w-[84px]"
                                 />
                               </div>
                               <div className="flex items-center justify-between">
@@ -457,7 +472,7 @@ export function TasksPanel() {
                   options={TAG_TONE_OPTIONS}
                   size="sm"
                   ariaLabel="New task tag color"
-                  className="w-[82px]"
+                  className="w-[84px]"
                 />
                 <button
                   type="submit"
