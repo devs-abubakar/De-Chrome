@@ -19,6 +19,7 @@ import { useDashboardStore } from '../store/useDashboardStore'
 import type { BookmarkItem, PanelOffset } from '../types'
 import { SiteIcon } from './SiteIcon'
 import { Select } from './ui/Select'
+import { SlidingHighlight } from './ui/SlidingHighlight'
 
 const ICON_OPTIONS = [
   { value: 'auto', label: 'Auto-detect' },
@@ -207,10 +208,19 @@ export function BookmarksPanel() {
                   No bookmarks yet. Press Alt+Shift+B on any page or add one below.
                 </div>
               ) : (
-                <ul className="glass-scroll m-0 flex max-h-[264px] list-none flex-col gap-0.5 overflow-y-auto p-0 pr-0.5">
+                <SlidingHighlight
+                  as="ul"
+                  tone="row"
+                  pillRadius="rounded-xl"
+                  trackClick
+                  disableHover={Boolean(armedDragId)}
+                  layoutKey={bookmarks.length}
+                  className="glass-scroll m-0 flex max-h-[264px] list-none flex-col gap-0.5 overflow-y-auto p-0 pr-0.5"
+                >
                   {bookmarks.map((bm) => (
                     <li
                       key={bm.id}
+                      data-slide-key={bm.id}
                       draggable={armedDragId === bm.id}
                       onContextMenu={(e) => openEdit(bm, e)}
                       onDragStart={(e) => {
@@ -242,6 +252,7 @@ export function BookmarksPanel() {
                     >
                       <button
                         type="button"
+                        data-slide-ignore="true"
                         onPointerDown={() => setArmedDragId(bm.id)}
                         onPointerUp={() => setArmedDragId(null)}
                         title="Drag to reorder bookmark"
@@ -255,7 +266,7 @@ export function BookmarksPanel() {
                       <a
                         href={bm.url}
                         draggable={false}
-                        className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 py-1.5 text-[12.5px] font-medium transition hover:bg-[var(--surface-card-hover)] active:scale-[0.98]"
+                        className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-1.5 py-1.5 text-[12.5px] font-medium transition-transform active:scale-[0.98]"
                         style={{ color: 'var(--text-primary)' }}
                       >
                         <SiteIcon
@@ -270,6 +281,7 @@ export function BookmarksPanel() {
 
                       <button
                         type="button"
+                        data-slide-ignore="true"
                         onClick={() => openEdit(bm)}
                         aria-label={`Edit ${bm.title}`}
                         className="cursor-pointer rounded-lg p-1.5 opacity-60 transition hover:bg-[var(--hover-overlay)] hover:!opacity-100 md:p-1 md:opacity-0 md:group-hover:opacity-65"
@@ -278,6 +290,7 @@ export function BookmarksPanel() {
                       </button>
                       <button
                         type="button"
+                        data-slide-ignore="true"
                         onClick={() => deleteBookmark(bm.id)}
                         aria-label={`Remove ${bm.title}`}
                         className="cursor-pointer rounded-lg p-1.5 opacity-60 transition hover:bg-[var(--hover-overlay)] hover:!opacity-100 md:p-1 md:opacity-0 md:group-hover:opacity-65"
@@ -286,7 +299,7 @@ export function BookmarksPanel() {
                       </button>
                     </li>
                   ))}
-                </ul>
+                </SlidingHighlight>
               )}
 
               <button
