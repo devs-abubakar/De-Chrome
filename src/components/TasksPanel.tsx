@@ -301,9 +301,9 @@ export function TasksPanel() {
                                 type="button"
                                 onClick={() => toggleTask(task.id)}
                                 aria-label="Mark task complete"
-                                className="mt-0.5 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-[5px] border transition active:scale-90"
+                                className="mt-0.5 flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-[5px] border-[1.5px] transition hover:border-[var(--primary)] hover:bg-[var(--hover-overlay)] active:scale-90"
                                 style={{
-                                  borderColor: 'var(--outline-variant)',
+                                  borderColor: 'var(--outline)',
                                   backgroundColor: 'transparent',
                                   color: 'var(--on-primary)',
                                 }}
