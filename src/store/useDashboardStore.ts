@@ -158,6 +158,7 @@ interface DashboardState {
   dockItems: DockItem[]
   settings: ProfileSettings
   themeTokens: ThemeTokens
+  themeConfigKey: string | null
   extractedPalette: ExtractedPalette | null
   paletteCacheKey: string | null
   hydrated: boolean
@@ -198,7 +199,7 @@ interface DashboardState {
 
   // Profile & Theme
   updateSettings: (patch: Partial<ProfileSettings>) => void
-  setThemeTokens: (tokens: ThemeTokens) => void
+  setThemeTokens: (tokens: ThemeTokens, configKey?: string) => void
   setExtractedPalette: (palette: ExtractedPalette, cacheKey: string) => void
 
   // Backup / Reset
@@ -218,6 +219,7 @@ export const useDashboardStore = create<DashboardState>()(
       dockItems: DEFAULT_DOCK_ITEMS,
       settings: DEFAULT_SETTINGS,
       themeTokens: readCachedThemeTokens() ?? DEFAULT_THEME_TOKENS,
+      themeConfigKey: null,
       extractedPalette: null,
       paletteCacheKey: null,
       hydrated: false,
@@ -718,9 +720,9 @@ export const useDashboardStore = create<DashboardState>()(
           settings: { ...state.settings, ...patch },
         })),
 
-      setThemeTokens: (tokens) => {
+      setThemeTokens: (tokens, configKey) => {
         writeCachedThemeTokens(tokens)
-        set({ themeTokens: tokens })
+        set(configKey !== undefined ? { themeTokens: tokens, themeConfigKey: configKey } : { themeTokens: tokens })
       },
 
       setExtractedPalette: (palette, cacheKey) =>
@@ -806,6 +808,7 @@ export const useDashboardStore = create<DashboardState>()(
           dockItems: DEFAULT_DOCK_ITEMS,
           settings: DEFAULT_SETTINGS,
           themeTokens: DEFAULT_THEME_TOKENS,
+          themeConfigKey: null,
           extractedPalette: null,
           paletteCacheKey: null,
         })
@@ -817,14 +820,11 @@ export const useDashboardStore = create<DashboardState>()(
       name: 'dechrome-dashboard-v1',
       storage: createJSONStorage(() => idbStateStorage),
       partialize: (state) => ({
-        pages: syncActivePage(state, {
-          tasks: state.tasks,
-          bookmarks: state.bookmarks,
-          dockItems: state.dockItems,
-        }),
+        pages: state.pages,
         activePageId: state.activePageId,
         settings: state.settings,
         themeTokens: state.themeTokens,
+        themeConfigKey: state.themeConfigKey,
         extractedPalette: state.extractedPalette,
         paletteCacheKey: state.paletteCacheKey,
       }),
