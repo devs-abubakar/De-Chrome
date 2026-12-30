@@ -18,6 +18,7 @@ import {
   getChromeApi,
   getChromeProfileEmail,
   subscribeToQuickSaveInbox,
+  syncPageMetaToStorage,
 } from './lib/inbox'
 import { notify } from './lib/notify'
 import { loadBlobAsset } from './lib/storage'
@@ -27,6 +28,7 @@ import { useDashboardStore } from './store/useDashboardStore'
 
 function App() {
   const hydrated = useDashboardStore((s) => s.hydrated)
+  const pages = useDashboardStore((s) => s.pages)
   const activePageId = useDashboardStore((s) => s.activePageId)
   const wallpaperPreset = useDashboardStore((s) => s.settings.wallpaperPreset)
   const wallpaperKind = useDashboardStore((s) => s.settings.wallpaperKind)
@@ -318,7 +320,22 @@ function App() {
     }
   }, [hydrated])
 
-  // Wire Chrome extension quick-save inbox (public/background.js) into Bookmarks
+  // Mirror lightweight page metadata to chrome.storage.local for right-click context menus
+  const pageMetaSyncedOnceRef = useRef(false)
+  useEffect(() => {
+    if (!hydrated) return
+    if (!pageMetaSyncedOnceRef.current) {
+      pageMetaSyncedOnceRef.current = true
+      void syncPageMetaToStorage(pages, activePageId)
+      return
+    }
+    const timer = window.setTimeout(() => {
+      void syncPageMetaToStorage(pages, activePageId)
+    }, 150)
+    return () => window.clearTimeout(timer)
+  }, [hydrated, pages, activePageId])
+
+  // Wire Chrome extension quick-save inbox (public/background.js) into Bookmarks / Dock
   useEffect(() => {
     if (!hydrated) return
     const syncInbox = async () => {
@@ -326,7 +343,14 @@ function App() {
       if (entries.length === 0) return
       const added = importQuickSaves(entries)
       if (added > 0) {
-        notify(`Saved ${added} ${added === 1 ? 'page' : 'pages'} to Bookmarks`)
+        const targets = new Set(entries.flatMap((e) => e.targets ?? ['bookmark']))
+        const dest =
+          targets.has('bookmark') && targets.has('dock')
+            ? 'Bookmarks & Dock'
+            : targets.has('dock')
+              ? 'Dock'
+              : 'Bookmarks'
+        notify(`Saved to ${dest}`, added > 1 ? `${added} additions` : undefined)
       }
     }
     void syncInbox()
