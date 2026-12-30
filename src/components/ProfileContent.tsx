@@ -100,6 +100,7 @@ export default function ProfileContent({
         saveBlobAsset(key, payload),
         posterBlob && posterKey ? saveBlobAsset(posterKey, posterBlob) : Promise.resolve(),
       ])
+      void clearSharedWallpaper()
     } else {
       await Promise.all([saveBlobAsset(key, payload), cacheSharedWallpaper(payload)])
     }
