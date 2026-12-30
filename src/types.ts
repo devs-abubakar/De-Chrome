@@ -130,6 +130,7 @@ export interface ProfileSettings {
   use24Hour: boolean
   tasksOffset: PanelOffset
   bookmarksOffset: PanelOffset
+  onboardingCompleted: boolean
 }
 
 export type QuickSaveTarget = 'bookmark' | 'dock'
@@ -166,5 +167,8 @@ export interface BackupPayload {
   dockItems: DockItem[]
   pages?: DashboardPage[]
   activePageId?: string
-  settings: Omit<ProfileSettings, 'avatarKey' | 'customWallpaperKey'>
+  settings: Omit<
+    ProfileSettings,
+    'avatarKey' | 'customWallpaperKey' | 'wallpaperPosterKey' | 'onboardingCompleted'
+  > & { onboardingCompleted?: boolean }
 }

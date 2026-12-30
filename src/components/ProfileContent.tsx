@@ -100,6 +100,7 @@ export default function ProfileContent({
         saveBlobAsset(key, payload),
         posterBlob && posterKey ? saveBlobAsset(posterKey, posterBlob) : Promise.resolve(),
       ])
+      void clearSharedWallpaper()
     } else {
       await Promise.all([saveBlobAsset(key, payload), cacheSharedWallpaper(payload)])
     }
@@ -157,7 +158,7 @@ export default function ProfileContent({
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `dechrome-backup-${new Date().toISOString().slice(0, 10)}.json`
+    link.download = `rechrome-backup-${new Date().toISOString().slice(0, 10)}.json`
     link.click()
     URL.revokeObjectURL(url)
     notify('Backup exported')
@@ -634,6 +635,16 @@ export default function ProfileContent({
             onChange={handleImport}
             className="hidden"
           />
+          <Popover.Close asChild>
+            <button
+              type="button"
+              onClick={() => updateSettings({ onboardingCompleted: false })}
+              className="cursor-pointer rounded-xl py-1 text-[11px] font-medium opacity-70 transition hover:bg-[var(--hover-overlay)] hover:opacity-100 active:scale-95"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              Show welcome guide
+            </button>
+          </Popover.Close>
         </div>
       </div>
     </Popover.Content>

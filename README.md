@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="./public/Logo.png" alt="De-chrome logo" width="88" height="88" />
-  <h1>De-chrome</h1>
+  <img src="./public/Logo.png" alt="ReChrome logo" width="88" height="88" />
+  <h1>ReChrome</h1>
   <p><strong>An offline-first Chrome New Tab dashboard with a macOS-style dock, split-flap clock, tasks, bookmarks, and wallpaper-adaptive Material 3 theming.</strong></p>
 
   <p>
@@ -16,7 +16,7 @@
 
 ## Overview
 
-De-chrome replaces Chrome's default New Tab page with a calm, customizable workspace designed to keep your daily links and focus tasks one glance away—without accounts, servers, or external network dependencies.
+ReChrome replaces Chrome's default New Tab page with a calm, customizable workspace designed to keep your daily links and focus tasks one glance away—without accounts, servers, or external network dependencies.
 
 All state, custom wallpapers, looping live videos, avatars, and cached favicons live locally in your browser via **IndexedDB** and the **Cache API**.
 
@@ -80,11 +80,11 @@ npm run build
 2. Click **Load unpacked** and select the **`dist/`** folder.
 3. Open a new tab.
 
-After rebuilding, click the reload icon on the **De-chrome** card in `chrome://extensions` so Chrome picks up updated bundles and service worker changes.
+After rebuilding, click the reload icon on the **ReChrome** card in `chrome://extensions` so Chrome picks up updated bundles and service worker changes.
 
 ## Permissions & Privacy
 
-De-chrome collects zero analytics and talks to no backend servers. Manifest V3 permissions used:
+ReChrome collects zero analytics and talks to no backend servers. Manifest V3 permissions used:
 
 | Permission | Purpose |
 | :--- | :--- |

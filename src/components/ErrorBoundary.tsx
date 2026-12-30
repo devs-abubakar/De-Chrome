@@ -17,7 +17,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('De-chrome caught a render error:', error, info)
+    console.error('ReChrome caught a render error:', error, info)
   }
 
   render() {
