@@ -119,6 +119,7 @@ const DEFAULT_SETTINGS: ProfileSettings = {
   use24Hour: false,
   tasksOffset: { x: 0, y: 0 },
   bookmarksOffset: { x: 0, y: 0 },
+  onboardingCompleted: false,
 }
 
 const DEFAULT_PAGE_ID = 'page-home'
@@ -203,6 +204,7 @@ interface DashboardState {
   setExtractedPalette: (palette: ExtractedPalette, cacheKey: string) => void
 
   // Backup / Reset
+  clearStarterContent: () => void
   createBackup: () => BackupPayload
   restoreBackup: (payload: BackupPayload) => void
   resetAll: () => Promise<void>
@@ -728,6 +730,21 @@ export const useDashboardStore = create<DashboardState>()(
       setExtractedPalette: (palette, cacheKey) =>
         set({ extractedPalette: palette, paletteCacheKey: cacheKey }),
 
+      clearStarterContent: () =>
+        set((state) => {
+          const nextPages = syncActivePage(state, {
+            tasks: [],
+            bookmarks: [],
+            dockItems: [],
+          })
+          return {
+            pages: nextPages,
+            tasks: [],
+            bookmarks: [],
+            dockItems: [],
+          }
+        }),
+
       createBackup: () => {
         const state = get()
         const syncedPages = syncActivePage(state, {
@@ -735,9 +752,15 @@ export const useDashboardStore = create<DashboardState>()(
           bookmarks: state.bookmarks,
           dockItems: state.dockItems,
         })
-        const { avatarKey: _a, customWallpaperKey: _w, ...portableSettings } = state.settings
+        const {
+          avatarKey: _a,
+          customWallpaperKey: _w,
+          wallpaperPosterKey: _p,
+          ...portableSettings
+        } = state.settings
         void _a
         void _w
+        void _p
         return {
           version: 1,
           exportedAt: new Date().toISOString(),
@@ -752,6 +775,11 @@ export const useDashboardStore = create<DashboardState>()(
 
       restoreBackup: (payload) => {
         set((state) => {
+          const mergedSettings: ProfileSettings = {
+            ...state.settings,
+            ...payload.settings,
+            onboardingCompleted: true,
+          }
           if (Array.isArray(payload.pages) && payload.pages.length > 0) {
             const activeId = payload.pages.some((p) => p.id === payload.activePageId)
               ? (payload.activePageId as string)
@@ -763,10 +791,7 @@ export const useDashboardStore = create<DashboardState>()(
               tasks: active.tasks,
               bookmarks: active.bookmarks,
               dockItems: active.dockItems,
-              settings: {
-                ...state.settings,
-                ...payload.settings,
-              },
+              settings: mergedSettings,
             }
           }
           const nextTasks = Array.isArray(payload.tasks) ? payload.tasks : state.tasks
@@ -785,10 +810,7 @@ export const useDashboardStore = create<DashboardState>()(
             tasks: nextTasks,
             bookmarks: nextBookmarks,
             dockItems: nextDock,
-            settings: {
-              ...state.settings,
-              ...payload.settings,
-            },
+            settings: mergedSettings,
           }
         })
       },
@@ -818,7 +840,24 @@ export const useDashboardStore = create<DashboardState>()(
     }),
     {
       name: 'dechrome-dashboard-v1',
+      version: 2,
       storage: createJSONStorage(() => idbStateStorage),
+      migrate: (persistedState: unknown, version: number) => {
+        const persisted = persistedState as Partial<DashboardState> | undefined
+        if (!persisted || typeof persisted !== 'object') return persistedState as DashboardState
+        // Existing v0/v1 users upgrading skip the first-run onboarding automatically
+        if (version < 2 && persisted.settings && persisted.settings.onboardingCompleted === undefined) {
+          return {
+            ...persisted,
+            settings: {
+              ...DEFAULT_SETTINGS,
+              ...persisted.settings,
+              onboardingCompleted: true,
+            },
+          } as DashboardState
+        }
+        return persisted as DashboardState
+      },
       partialize: (state) => ({
         pages: state.pages,
         activePageId: state.activePageId,
@@ -890,6 +929,7 @@ export const useDashboardStore = create<DashboardState>()(
             bookmarksExpanded: state.settings.bookmarksExpanded ?? true,
             colorScheme: state.settings.colorScheme ?? 'tonal-spot',
             tintedDockIcons: state.settings.tintedDockIcons ?? false,
+            onboardingCompleted: state.settings.onboardingCompleted ?? false,
             name: state.settings.name === 'Local Profile' ? '' : (state.settings.name ?? ''),
           })
           state.setHydrated(true)
