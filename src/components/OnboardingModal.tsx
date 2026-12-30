@@ -23,7 +23,6 @@ import { useDashboardStore } from '../store/useDashboardStore'
 import type { GlassMode, SearchEngine } from '../types'
 
 interface OnboardingModalProps {
-  profileEmail: string | null
   onWallpaperChanged: () => void
 }
 
@@ -31,7 +30,6 @@ const ENGINES = Object.keys(SEARCH_ENGINE_LABELS) as SearchEngine[]
 const GLASS_MODES: GlassMode[] = ['auto', 'light', 'dark']
 
 export default function OnboardingModal({
-  profileEmail,
   onWallpaperChanged,
 }: OnboardingModalProps) {
   const settings = useDashboardStore((s) => s.settings)
@@ -177,7 +175,7 @@ export default function OnboardingModal({
                 type="text"
                 value={settings.name}
                 onChange={(e) => updateSettings({ name: e.target.value })}
-                placeholder={profileEmail || 'Used for your avatar initial'}
+                placeholder="Used for your avatar initial"
                 className="glass-input rounded-xl px-3 py-2 text-xs font-medium"
                 autoFocus
               />
