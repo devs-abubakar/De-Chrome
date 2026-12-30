@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import defaultWallpaper from './assets/base_image.webp'
 import { BookmarksPanel } from './components/BookmarksPanel'
 import { Dock } from './components/Dock'
@@ -26,8 +26,11 @@ import { applyThemeTokens } from './lib/themeTokens'
 import { WALLPAPER_CACHE_URL, hasSharedWallpaper } from './lib/wallpaperCache'
 import { useDashboardStore } from './store/useDashboardStore'
 
+const LazyOnboardingModal = lazy(() => import('./components/OnboardingModal'))
+
 function App() {
   const hydrated = useDashboardStore((s) => s.hydrated)
+  const onboardingCompleted = useDashboardStore((s) => s.settings.onboardingCompleted)
   const activePageId = useDashboardStore((s) => s.activePageId)
   const wallpaperPreset = useDashboardStore((s) => s.settings.wallpaperPreset)
   const wallpaperKind = useDashboardStore((s) => s.settings.wallpaperKind)
@@ -455,6 +458,16 @@ function App() {
 
       {/* Stacked shadcn/sonner notification & Undo toasts */}
       <Toaster />
+
+      {/* Lazy first-run onboarding (0 KB loaded once completed) */}
+      {hydrated && !onboardingCompleted && (
+        <Suspense fallback={null}>
+          <LazyOnboardingModal
+            profileEmail={profileEmail}
+            onWallpaperChanged={() => setWallpaperVersion((v) => v + 1)}
+          />
+        </Suspense>
+      )}
 
       {/* Single-mount responsive dashboard grid (no duplicate Profile, Clock, or Search trees) */}
       <main className="dashboard-grid relative">
