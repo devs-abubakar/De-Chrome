@@ -67,6 +67,10 @@ function App() {
   const posterObjRef = useRef<string | null>(null)
   const avatarObjRef = useRef<string | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const tasksSlotRef = useRef<HTMLDivElement>(null)
+  const bookmarksSlotRef = useRef<HTMLDivElement>(null)
+  const dockSlotRef = useRef<HTMLDivElement>(null)
+  const prevPageIdRef = useRef<string>(activePageId)
 
   // Apply persisted/sync-cached theme tokens immediately for zero-flash paint
   useEffect(() => {
@@ -369,6 +373,19 @@ function App() {
     }
   }, [hydrated])
 
+  // Replay subtle entrance animation when switching pages without remounting panel trees
+  useEffect(() => {
+    if (prevPageIdRef.current === activePageId) return
+    prevPageIdRef.current = activePageId
+    const slots = [tasksSlotRef.current, bookmarksSlotRef.current, dockSlotRef.current]
+    for (const el of slots) {
+      if (!el) continue
+      el.classList.remove('page-swap')
+      void el.offsetWidth
+      el.classList.add('page-swap')
+    }
+  }, [activePageId])
+
   // Wire Chrome extension quick-save inbox (public/background.js) into Bookmarks / Dock
   useEffect(() => {
     if (!hydrated) return
@@ -458,15 +475,15 @@ function App() {
           <PagesBar />
         </div>
 
-        <div key={`tasks-${activePageId}`} className="area-tasks page-swap">
+        <div ref={tasksSlotRef} className="area-tasks">
           <TasksPanel />
         </div>
 
-        <div key={`bookmarks-${activePageId}`} className="area-bookmarks page-swap">
+        <div ref={bookmarksSlotRef} className="area-bookmarks">
           <BookmarksPanel />
         </div>
 
-        <div key={`dock-${activePageId}`} className="area-dock page-swap">
+        <div ref={dockSlotRef} className="area-dock">
           <Dock />
         </div>
 
