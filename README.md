@@ -10,6 +10,10 @@
     <img src="https://img.shields.io/badge/Vite-8-27272a?style=flat-square&logo=vite" alt="Vite 8" />
     <img src="https://img.shields.io/badge/Storage-Local%20First-27272a?style=flat-square" alt="Local-First Storage" />
   </p>
+
+  <p>
+    <img src="./docs/demo.gif" alt="reTab live demo" width="100%" />
+  </p>
 </div>
 
 ---
@@ -20,37 +24,33 @@ reTab replaces the default New Tab page with a calm, customizable workspace desi
 
 All state, custom wallpapers, looping live videos, avatars, and cached favicons live locally in your browser via **IndexedDB**, **`chrome.storage.local`**, and the **Cache API**.
 
-<p align="center">
-  <img src="./docs/demo.gif" alt="reTab live demo" width="100%" />
-</p>
-
 ## Preview
 
 <p align="center">
-  <img src="./docs/everything-in-one-tab.jpeg" alt="Everything you need, one tab — quick bookmarks, workspace switcher, tasks, and smooth dock" width="100%" />
+  <img src="./docs/everything-in-one-tab.webp" alt="Everything you need, one tab — quick bookmarks, workspace switcher, tasks, and smooth dock" width="100%" />
 </p>
 
 <table>
   <tr>
     <td width="50%">
-      <img src="./docs/live-wallpapers.jpeg" alt="Live MP4 and WebM wallpaper support with adaptive colors" width="100%" />
+      <img src="./docs/live-wallpapers.webp" alt="Live MP4 and WebM wallpaper support with adaptive colors" width="100%" />
       <br />
       <div align="center"><sub><strong>Live Wallpapers</strong> — looping MP4 / WebM with Pause/Play</sub></div>
     </td>
     <td width="50%">
-      <img src="./docs/light-and-dark-mode.jpeg" alt="Dark and light glass modes with wallpaper-adaptive Material 3 theming" width="100%" />
+      <img src="./docs/light-and-dark-mode.webp" alt="Dark and light glass modes with wallpaper-adaptive Material 3 theming" width="100%" />
       <br />
       <div align="center"><sub><strong>Dark &amp; Light Modes</strong> — Auto, Light, or Dark glass</sub></div>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="./docs/productive-by-nature.jpeg" alt="Tasks manager, bookmarks, custom theme, and flip clock widgets" width="100%" />
+      <img src="./docs/productive-by-nature.webp" alt="Tasks manager, bookmarks, custom theme, and flip clock widgets" width="100%" />
       <br />
       <div align="center"><sub><strong>Productive by Nature</strong> — tasks, bookmarks &amp; flip clock</sub></div>
     </td>
     <td width="50%">
-      <img src="./docs/fast-and-effecient.jpeg" alt="Minimal high-performance interface with custom apps dock" width="100%" />
+      <img src="./docs/fast-and-effecient.webp" alt="Minimal high-performance interface with custom apps dock" width="100%" />
       <br />
       <div align="center"><sub><strong>Fast &amp; Minimal</strong> — GPU-composited dock &amp; zero clutter</sub></div>
     </td>
@@ -149,8 +149,8 @@ reTab collects **zero analytics**, uses **no account/identity permissions**, and
 ```text
 dechrome/
 ├── docs/
-│   ├── demo.gif                 # README demo animation
-│   └── *.jpeg                   # README & store showcase graphics
+│   ├── demo.gif                 # README hero demo animation
+│   └── *.webp                   # README & store showcase graphics
 ├── public/
 │   ├── manifest.json            # Chrome Extension Manifest V3 config
 │   ├── background.js            # Context menus, quick-save worker & Cache API handler
