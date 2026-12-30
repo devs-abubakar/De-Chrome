@@ -10,6 +10,7 @@ import {
   clearPendingPicker,
   enqueueQuickSaveEntry,
   flashExtensionBadge,
+  getChromeApi,
   readPageMetaFromStorage,
   readPendingPicker,
 } from '../lib/inbox'
@@ -210,7 +211,6 @@ export function PickerApp() {
       url: pending.url,
       title: title.trim() || getHostname(pending.url),
       savedAt: Date.now(),
-      ...(pending.favIconUrl ? { favIconUrl: pending.favIconUrl } : {}),
       targets,
       pageIds: effectivePageIds,
     })
@@ -245,7 +245,7 @@ export function PickerApp() {
       >
         <p className="text-sm font-medium">No site selected</p>
         <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-          Right-click any webpage or link and pick &ldquo;Add to ReChrome&rdquo;.
+          Right-click any webpage or link and pick &ldquo;Add to reTab&rdquo;.
         </p>
         <button
           type="button"
@@ -260,6 +260,10 @@ export function PickerApp() {
   }
 
   const host = getHostname(pending.url)
+  const chromeGetUrl = getChromeApi()?.runtime?.getURL
+  const localFaviconUrl = chromeGetUrl
+    ? `${chromeGetUrl('/_favicon/')}?pageUrl=${encodeURIComponent(pending.url)}&size=64`
+    : null
 
   return (
     <form
@@ -271,7 +275,7 @@ export function PickerApp() {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <BookmarkSimple size={17} weight="fill" style={{ color: 'var(--primary)' }} />
-          <h1 className="text-sm font-semibold tracking-[-0.01em]">Add to ReChrome</h1>
+          <h1 className="text-sm font-semibold tracking-[-0.01em]">Add to reTab</h1>
         </div>
         <button
           type="button"
@@ -294,9 +298,9 @@ export function PickerApp() {
               borderColor: 'var(--border-subtle)',
             }}
           >
-            {pending.favIconUrl && !faviconFailed ? (
+            {localFaviconUrl && !faviconFailed ? (
               <img
-                src={pending.favIconUrl}
+                src={localFaviconUrl}
                 alt=""
                 className="h-5 w-5 object-contain"
                 onError={() => setFaviconFailed(true)}

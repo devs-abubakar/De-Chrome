@@ -11,22 +11,20 @@ function preloadProfileContent() {
 
 interface ProfilePopoverProps {
   avatarUrl: string | null
-  profileEmail: string | null
   onWallpaperChanged: () => void
   onAvatarChanged: () => void
 }
 
 export function ProfilePopover({
   avatarUrl,
-  profileEmail,
   onWallpaperChanged,
   onAvatarChanged,
 }: ProfilePopoverProps) {
   const name = useDashboardStore((s) => s.settings.name)
   const [open, setOpen] = useState(false)
 
-  // Show first letter of custom name, else signed-in Chrome profile ID/email, else User icon
-  const displaySource = name.trim() || profileEmail?.trim() || ''
+  // Show first letter of custom name, else default User icon
+  const displaySource = name.trim()
   const avatarLetter = displaySource ? displaySource[0].toUpperCase() : null
 
   return (
@@ -77,7 +75,6 @@ export function ProfilePopover({
             <LazyProfileContent
               avatarUrl={avatarUrl}
               avatarLetter={avatarLetter}
-              profileEmail={profileEmail}
               onWallpaperChanged={onWallpaperChanged}
               onAvatarChanged={onAvatarChanged}
             />

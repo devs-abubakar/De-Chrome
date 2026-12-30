@@ -132,7 +132,7 @@ function rebuildContextMenus(force = false) {
 
       await createMenuItem({
         id: MENU_ROOT,
-        title: 'Add to ReChrome',
+        title: 'Add to reTab',
         contexts: CONTEXTS,
         documentUrlPatterns: HTTP_URL_PATTERNS,
       })
@@ -252,7 +252,6 @@ async function saveSiteToTarget(site, target, pageId) {
     url: site.url,
     title: site.title,
     savedAt: Date.now(),
-    ...(site.favIconUrl ? { favIconUrl: site.favIconUrl } : {}),
     targets: [target],
     pageIds: [targetPageId],
   })
@@ -265,7 +264,6 @@ async function openMultiPagePicker(site, defaultTargets) {
     [PENDING_PICKER_KEY]: {
       url: site.url,
       title: site.title,
-      ...(site.favIconUrl ? { favIconUrl: site.favIconUrl } : {}),
       defaultTargets,
       createdAt: Date.now(),
     },
@@ -287,7 +285,6 @@ function resolveSiteFromClick(info, tab) {
     return {
       url: info.linkUrl,
       title: selectionTitle || formatLinkTitle(info.linkUrl),
-      favIconUrl: undefined,
     }
   }
 
@@ -299,15 +296,9 @@ function resolveSiteFromClick(info, tab) {
         : null
   if (!pageUrl) return null
 
-  const favIconUrl =
-    typeof tab?.favIconUrl === 'string' && /^https?:/i.test(tab.favIconUrl)
-      ? tab.favIconUrl
-      : undefined
-
   return {
     url: pageUrl,
     title: (tab?.title && tab.title.trim()) || formatLinkTitle(pageUrl),
-    favIconUrl,
   }
 }
 
@@ -315,17 +306,11 @@ async function quickSave() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
   if (!tab?.url || !/^https?:/i.test(tab.url)) return
 
-  const favIconUrl =
-    typeof tab.favIconUrl === 'string' && /^https?:/i.test(tab.favIconUrl)
-      ? tab.favIconUrl
-      : undefined
-
   const { activePageId } = await getStoredPageMeta()
   await saveSiteToTarget(
     {
       url: tab.url,
       title: (tab.title && tab.title.trim()) || formatLinkTitle(tab.url),
-      favIconUrl,
     },
     'bookmark',
     activePageId,

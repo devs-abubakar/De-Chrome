@@ -16,7 +16,6 @@ import {
 import {
   drainQuickSaveInbox,
   getChromeApi,
-  getChromeProfileEmail,
   subscribeToQuickSaveInbox,
   syncPageMetaToStorage,
 } from './lib/inbox'
@@ -54,7 +53,6 @@ function App() {
   const [posterUrl, setPosterUrl] = useState<string | null>(null)
   const [loadedWallpaperKey, setLoadedWallpaperKey] = useState<string | null>(null)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
-  const [profileEmail, setProfileEmail] = useState<string | null>(null)
   const [wallpaperVersion, setWallpaperVersion] = useState(0)
   const [avatarVersion, setAvatarVersion] = useState(0)
   const [tabHidden, setTabHidden] = useState(() =>
@@ -199,17 +197,6 @@ function App() {
       cancelled = true
     }
   }, [hydrated, wallpaperVersion, avatarVersion])
-
-  // Fetch Chrome profile email silently for the default avatar initial
-  useEffect(() => {
-    let cancelled = false
-    void getChromeProfileEmail().then((email) => {
-      if (!cancelled) setProfileEmail(email)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   // Revoke any active object URLs on unmount
   useEffect(() => {
@@ -463,7 +450,6 @@ function App() {
       {hydrated && !onboardingCompleted && (
         <Suspense fallback={null}>
           <LazyOnboardingModal
-            profileEmail={profileEmail}
             onWallpaperChanged={() => setWallpaperVersion((v) => v + 1)}
           />
         </Suspense>
@@ -474,7 +460,6 @@ function App() {
         <div className="area-profile">
           <ProfilePopover
             avatarUrl={avatarUrl}
-            profileEmail={profileEmail}
             onWallpaperChanged={() => setWallpaperVersion((v) => v + 1)}
             onAvatarChanged={() => setAvatarVersion((v) => v + 1)}
           />

@@ -30,7 +30,6 @@ import { Switch } from './ui/Switch'
 export interface ProfileContentProps {
   avatarUrl: string | null
   avatarLetter: string | null
-  profileEmail: string | null
   onWallpaperChanged: () => void
   onAvatarChanged: () => void
 }
@@ -45,7 +44,6 @@ const ENGINE_OPTIONS = (Object.keys(SEARCH_ENGINE_LABELS) as SearchEngine[]).map
 export default function ProfileContent({
   avatarUrl,
   avatarLetter,
-  profileEmail,
   onWallpaperChanged,
   onAvatarChanged,
 }: ProfileContentProps) {
@@ -158,7 +156,7 @@ export default function ProfileContent({
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `rechrome-backup-${new Date().toISOString().slice(0, 10)}.json`
+    link.download = `retab-backup-${new Date().toISOString().slice(0, 10)}.json`
     link.click()
     URL.revokeObjectURL(url)
     notify('Backup exported')
@@ -283,13 +281,13 @@ export default function ProfileContent({
               type="text"
               value={settings.name}
               onChange={(e) => updateSettings({ name: e.target.value })}
-              placeholder={profileEmail || 'Your name'}
+              placeholder="Your name"
               aria-label="Profile name"
               className="w-full border-0 bg-transparent text-xs font-semibold placeholder:opacity-60 focus:outline-none"
               style={{ color: 'var(--text-primary)' }}
             />
             <p className="truncate text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              {profileEmail || 'Stored offline in IndexedDB'}
+              Stored offline in IndexedDB
             </p>
           </div>
         </div>

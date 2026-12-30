@@ -102,7 +102,6 @@ type NormalizedIcon = { blob: Blob; rawMaxDim: number }
 type FaviconListener = (host: string, src: string | null) => void
 
 export interface FetchFaviconOptions {
-  preferredIconUrl?: string
   force?: boolean
 }
 
@@ -400,9 +399,8 @@ export async function migrateLegacyFavicon(
 /**
  * Resolves and caches a normalized 64x64 WebP logo for a site:
  *   1. Local Cache API (instant, offline, shared across all open New Tabs)
- *   2. Preferred URL (e.g. tab.favIconUrl captured during quick-save)
- *   3. Chrome MV3 local /_favicon/ endpoint (zero extra permissions)
- *   4. DuckDuckGo favicon endpoint when online (if earlier sources missed or < 32px)
+ *   2. Chrome MV3 local /_favicon/ endpoint (offline, zero network)
+ *   3. DuckDuckGo favicon endpoint when online (declared in host_permissions)
  */
 export async function fetchOfflineFavicon(
   pageUrl: string,
@@ -446,14 +444,7 @@ export async function fetchOfflineFavicon(
 
     const online = typeof navigator === 'undefined' ? true : navigator.onLine
 
-    // 1. tab.favIconUrl captured during quick-save (when online)
-    if (online && options?.preferredIconUrl && /^https?:/.test(options.preferredIconUrl)) {
-      if (consider(await fetchCandidate(options.preferredIconUrl)) && best) {
-        return storeNormalizedIcon(host, (best as NormalizedIcon).blob)
-      }
-    }
-
-    // 2. Chrome MV3 local /_favicon/ endpoint (offline-capable, zero network)
+    // 1. Chrome MV3 local /_favicon/ endpoint (offline-capable, zero network)
     const getURL = getChromeApi()?.runtime?.getURL
     if (getURL) {
       try {
@@ -468,7 +459,7 @@ export async function fetchOfflineFavicon(
       }
     }
 
-    // 3. Single-host online fallback (DuckDuckGo) if missing or tiny (< 32px).
+    // 2. Single-host online fallback (DuckDuckGo) if missing or tiny (< 32px).
     // DuckDuckGo keys icons by exact host (e.g. www.awwwards.com vs awwwards.com),
     // so try raw host, normalized host, and the www. variant while storing once.
     if (online) {
