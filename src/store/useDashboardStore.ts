@@ -560,7 +560,7 @@ export const useDashboardStore = create<DashboardState>()(
         const bookmarkKeysByPage = new Map<string, Set<string>>()
         const dockKeysByPage = new Map<string, Set<string>>()
         const pagesById = new Map(syncedPages.map((p) => [p.id, p]))
-        const faviconsToFetch = new Map<string, string | undefined>()
+        const faviconsToFetch = new Set<string>()
 
         let addedCount = 0
 
@@ -595,9 +595,7 @@ export const useDashboardStore = create<DashboardState>()(
                 })
                 pendingBookmarks.set(pageId, additions)
                 addedCount++
-                if (!hasPresetIcon && !faviconsToFetch.has(normUrl)) {
-                  faviconsToFetch.set(normUrl, entry.favIconUrl)
-                }
+                if (!hasPresetIcon) faviconsToFetch.add(normUrl)
               }
             }
 
@@ -617,9 +615,7 @@ export const useDashboardStore = create<DashboardState>()(
                 })
                 pendingDock.set(pageId, additions)
                 addedCount++
-                if (!hasPresetIcon && !faviconsToFetch.has(normUrl)) {
-                  faviconsToFetch.set(normUrl, entry.favIconUrl)
-                }
+                if (!hasPresetIcon) faviconsToFetch.add(normUrl)
               }
             }
           }
@@ -646,9 +642,8 @@ export const useDashboardStore = create<DashboardState>()(
           for (const entry of entries) {
             const normUrl = normalizeUrlKey(entry.url)
             if (faviconsToFetch.has(normUrl)) {
-              const preferredIconUrl = faviconsToFetch.get(normUrl)
               faviconsToFetch.delete(normUrl)
-              void fetchOfflineFavicon(entry.url, { preferredIconUrl })
+              void fetchOfflineFavicon(entry.url)
             }
           }
         }

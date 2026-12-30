@@ -139,7 +139,6 @@ export interface QuickSaveEntry {
   url: string
   title: string
   savedAt: number
-  favIconUrl?: string
   targets?: QuickSaveTarget[]
   pageIds?: string[]
 }
@@ -154,7 +153,6 @@ export interface PageMetaEntry {
 export interface PendingPickerPayload {
   url: string
   title: string
-  favIconUrl?: string
   defaultTargets: QuickSaveTarget[]
   createdAt: number
 }

@@ -65,7 +65,6 @@ function sanitizeInboxEntries(raw: unknown): QuickSaveEntry[] {
       url: candidate.url,
       title: candidate.title,
       savedAt: typeof candidate.savedAt === 'number' ? candidate.savedAt : Date.now(),
-      ...(typeof candidate.favIconUrl === 'string' ? { favIconUrl: candidate.favIconUrl } : {}),
       ...(targets ? { targets } : {}),
       ...(pageIds ? { pageIds } : {}),
     })
@@ -200,7 +199,6 @@ export async function readPendingPicker(): Promise<PendingPickerPayload | null> 
         typeof candidate.title === 'string' && candidate.title.trim()
           ? candidate.title.trim()
           : candidate.url,
-      ...(typeof candidate.favIconUrl === 'string' ? { favIconUrl: candidate.favIconUrl } : {}),
       defaultTargets,
       createdAt: typeof candidate.createdAt === 'number' ? candidate.createdAt : Date.now(),
     }

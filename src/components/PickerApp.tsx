@@ -10,6 +10,7 @@ import {
   clearPendingPicker,
   enqueueQuickSaveEntry,
   flashExtensionBadge,
+  getChromeApi,
   readPageMetaFromStorage,
   readPendingPicker,
 } from '../lib/inbox'
@@ -210,7 +211,6 @@ export function PickerApp() {
       url: pending.url,
       title: title.trim() || getHostname(pending.url),
       savedAt: Date.now(),
-      ...(pending.favIconUrl ? { favIconUrl: pending.favIconUrl } : {}),
       targets,
       pageIds: effectivePageIds,
     })
@@ -260,6 +260,10 @@ export function PickerApp() {
   }
 
   const host = getHostname(pending.url)
+  const chromeGetUrl = getChromeApi()?.runtime?.getURL
+  const localFaviconUrl = chromeGetUrl
+    ? `${chromeGetUrl('/_favicon/')}?pageUrl=${encodeURIComponent(pending.url)}&size=64`
+    : null
 
   return (
     <form
@@ -294,9 +298,9 @@ export function PickerApp() {
               borderColor: 'var(--border-subtle)',
             }}
           >
-            {pending.favIconUrl && !faviconFailed ? (
+            {localFaviconUrl && !faviconFailed ? (
               <img
-                src={pending.favIconUrl}
+                src={localFaviconUrl}
                 alt=""
                 className="h-5 w-5 object-contain"
                 onError={() => setFaviconFailed(true)}
