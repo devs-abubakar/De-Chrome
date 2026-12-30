@@ -196,7 +196,7 @@
 /* Promote compositor layers only while interacting — frees resting GPU layers */
 .dock-nav:hover .dock-slot,
 .dock-item-wrap[data-dragging='true'] .dock-slot {
-  will-change: width, height, transform;
+  will-change: transform;
 }
 
 .dock-slot-shadow {
@@ -225,6 +225,11 @@
   pointer-events: none;
   white-space: nowrap;
   z-index: 30;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-glass);
+  box-shadow:
+    var(--highlight-inset),
+    0 14px 28px -12px var(--shadow-tint);
   transition:
     opacity 140ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -264,7 +269,6 @@
   z-index: 0;
   pointer-events: none;
   opacity: 0;
-  will-change: transform, width, height, opacity;
   transition:
     transform var(--slide-duration) cubic-bezier(0.22, 1, 0.36, 1),
     width var(--slide-duration) cubic-bezier(0.22, 1, 0.36, 1),
@@ -274,6 +278,7 @@
 
 .sliding-pill[data-visible='true'] {
   opacity: 1;
+  will-change: transform, opacity;
 }
 
 .sliding-pill[data-instant='true'] {
