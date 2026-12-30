@@ -635,6 +635,16 @@ export default function ProfileContent({
             onChange={handleImport}
             className="hidden"
           />
+          <Popover.Close asChild>
+            <button
+              type="button"
+              onClick={() => updateSettings({ onboardingCompleted: false })}
+              className="cursor-pointer rounded-xl py-1 text-[11px] font-medium opacity-70 transition hover:bg-[var(--hover-overlay)] hover:opacity-100 active:scale-95"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              Show welcome guide
+            </button>
+          </Popover.Close>
         </div>
       </div>
     </Popover.Content>
