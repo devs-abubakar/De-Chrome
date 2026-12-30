@@ -155,76 +155,78 @@
   border-radius: 9999px;
 }
 
-/* Pure-CSS macOS / Magic UI Dock (0 JS springs, real spacing so icons never collide) */
+/* GPU-composited macOS Dock: 0 layout reflow, 0 blur-filter passes per frame */
 .dock-nav {
+  position: relative;
   display: flex;
   width: fit-content;
   align-items: flex-end;
   gap: 10px;
   padding: 0 12px 10px;
   overflow: visible;
-  transition:
-    padding 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 300ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 300ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 300ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.dock-nav:hover {
-  padding-inline: 16px;
+.dock-pill-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  transform-origin: center center;
+}
+
+.dock-nav[data-animating='true'] .dock-pill-bg,
+.dock-nav[data-animating='true'] .dock-item-wrap,
+.dock-nav[data-animating='true'] .dock-icon-scale,
+.dock-nav[data-animating='true'] .dock-divider,
+.dock-item-wrap[data-dragging='true'] {
+  will-change: transform;
 }
 
 .dock-slot {
-  --dock-size: 44px;
-  --dock-lift: 0px;
-  --dock-shadow-opacity: 0;
-  --dock-shadow-scale: 0.55;
   position: relative;
   display: flex;
   flex-shrink: 0;
-  width: var(--dock-size);
-  height: var(--dock-size);
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  transform: translate3d(0, var(--dock-lift), 0);
-  transition:
-    width 140ms cubic-bezier(0.22, 1, 0.36, 1),
-    height 140ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Promote compositor layers only while interacting — frees resting GPU layers */
-.dock-nav:hover .dock-slot,
-.dock-item-wrap[data-dragging='true'] .dock-slot {
-  will-change: transform;
+.dock-icon-scale {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  transform-origin: bottom center;
 }
 
 .dock-slot-shadow {
   position: absolute;
   bottom: -9px;
   left: 50%;
-  height: 9px;
-  width: 82%;
+  height: 11px;
+  width: 96%;
   border-radius: 9999px;
-  background-color: var(--shadow-tint);
-  filter: blur(4px);
+  background: radial-gradient(ellipse at center, var(--shadow-tint) 0%, transparent 72%);
   pointer-events: none;
-  transform: translateX(-50%) scaleX(var(--dock-shadow-scale));
-  opacity: var(--dock-shadow-opacity);
-  transition:
-    opacity 140ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(-50%, 0, 0) scaleX(0.55);
+  opacity: 0;
 }
 
-.dock-tooltip {
+.dock-tooltip-pos {
   position: absolute;
   bottom: calc(100% + 10px);
   left: 50%;
-  transform: translateX(-50%) translateY(6px) scale(0.94);
+  transform: translate3d(-50%, 0, 0);
+  pointer-events: none;
+  z-index: 30;
+}
+
+.dock-tooltip {
+  display: block;
+  transform: translate3d(0, 6px, 0) scale(0.94);
   opacity: 0;
   pointer-events: none;
   white-space: nowrap;
-  z-index: 30;
   background: var(--surface-solid);
   border: 1px solid var(--border-glass);
   box-shadow:
@@ -253,7 +255,7 @@
 .dock-item-wrap:hover .dock-tooltip,
 .dock-item-wrap:focus-visible .dock-tooltip {
   opacity: 1;
-  transform: translateX(-50%) translateY(0) scale(1);
+  transform: translate3d(0, 0, 0) scale(1);
 }
 
 .dock-item-wrap[data-dragging='true'] .dock-tooltip {

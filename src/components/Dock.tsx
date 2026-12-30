@@ -14,6 +14,10 @@ const DOCK_GAP = 10
 const MAGNIFICATION_RATIO = 1.58
 const DEFAULT_DISTANCE = 140
 const DRAG_THRESHOLD_PX = 6
+const HOVER_PAD_TOTAL = 8 // +4px per side breathing room on hover
+const LERP_ACTIVE = 24 // snappy 1:1-feeling tracking across 60/120/144Hz
+const LERP_LEAVE = 15 // slightly softer settle when leaving the dock
+const SETTLE_EPS = 0.001
 
 const ICON_OPTIONS = [
   { value: 'auto', label: 'Auto-detect' },
@@ -27,10 +31,16 @@ interface DockFormState {
   iconKey: string
 }
 
+interface SlotRefs {
+  wrap: HTMLElement
+  scale: HTMLElement | null
+  shadow: HTMLElement | null
+  tipPos: HTMLElement | null
+  wasMoved: boolean
+}
+
 function computeWaveHeadroom(size: number): number {
   const delta = size * (MAGNIFICATION_RATIO - 1)
-  // Smoothstep wave over [-D, D] has integral equal to D, so peak total extra
-  // width across all icons is bounded by (D / step) * delta plus edge buffer.
   return Math.ceil((DEFAULT_DISTANCE / (size + DOCK_GAP)) * delta) + 18
 }
 
@@ -62,16 +72,18 @@ function computeRestingCenters(itemCount: number, size: number): number[] {
   for (let i = 0; i < itemCount; i++) {
     centers.push(leftStart + i * (size + DOCK_GAP) + size / 2)
   }
-  // Add (+) button sits cleanly after the divider
   centers.push(leftStart + itemsWidth + dividerBlock + size / 2)
   return centers
 }
 
 /**
- * Pure-CSS port of Magic UI's Dock with macOS-grade live pointer reordering:
- * - Grows real icon boxes (`--dock-size`) so neighbors part cleanly without overlapping.
- * - Pointer-capture reordering slides neighboring icons out of the way in real time
- *   with zero browser drag ghosts and zero accidental click navigation after drop.
+ * 100% GPU-composited macOS-style Dock with live pointer reordering:
+ * - All hover magnification, vertical lift, horizontal neighbor parting,
+ *   tooltip clearance, and glass-pill expansion animate strictly via
+ *   `transform: translate3d(...) scale(...)` and `opacity` — zero layout
+ *   reflows, zero backdrop-filter re-rasterization, and zero CSS blur filters.
+ * - A frame-rate-independent rAF lerp loop replaces fighting CSS transitions
+ *   and stops completely (0% idle CPU) once settled.
  */
 export function Dock() {
   const dockItems = useDashboardStore((s) => s.dockItems)
@@ -82,12 +94,26 @@ export function Dock() {
   const setDockItems = useDashboardStore((s) => s.setDockItems)
 
   const navRef = useRef<HTMLElement>(null)
+  const pillBgRef = useRef<HTMLDivElement>(null)
+  const dividerRef = useRef<HTMLDivElement>(null)
   const itemsWrapRef = useRef<HTMLDivElement>(null)
-  const moveRafRef = useRef<number | null>(null)
-  const pointerXRef = useRef<number>(Infinity)
-  const restingCentersRef = useRef<number[] | null>(null)
+  const addBtnRef = useRef<HTMLButtonElement>(null)
+
+  const animRafRef = useRef<number | null>(null)
+  const lastFrameTsRef = useRef<number>(0)
+  const pointerHoveringRef = useRef(false)
   const isDraggingRef = useRef(false)
   const suppressClickRef = useRef(false)
+
+  // Cached DOM geometry & animation state (zero querySelectorAll / getBoundingClientRect per frame)
+  const slotCacheRef = useRef<SlotRefs[]>([])
+  const restingCentersRef = useRef<number[]>([])
+  const navCenterXRef = useRef<number>(0)
+  const pillRestWidthRef = useRef<number>(0)
+  const currentRef = useRef<number[]>([])
+  const targetRef = useRef<number[]>([])
+  const currentHoverPadRef = useRef(0)
+  const targetHoverPadRef = useRef(0)
 
   const [popoverOpen, setPopoverOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<DockItem | null>(null)
@@ -105,28 +131,229 @@ export function Dock() {
   })
 
   const baseSize = computeBaseSize(dockItems.length, metrics.width)
-  const magnifiedSize = Math.round(baseSize * MAGNIFICATION_RATIO)
   const dockHeight = Math.max(52, baseSize + 20)
   const maxDockWidth = metrics.maxDockWidth
   const needsScroll = computeDockLayoutWidth(dockItems.length, baseSize) > maxDockWidth
 
-  const resetMagnification = useCallback(() => {
-    pointerXRef.current = Infinity
-    restingCentersRef.current = null
+  const stopAnimation = useCallback(() => {
+    if (animRafRef.current !== null) {
+      window.cancelAnimationFrame(animRafRef.current)
+      animRafRef.current = null
+    }
+    lastFrameTsRef.current = 0
+    navRef.current?.removeAttribute('data-animating')
+  }, [])
+
+  const applyFrameToDom = useCallback(() => {
+    const slots = slotCacheRef.current
+    const cur = currentRef.current
+    const count = slots.length
+    if (count === 0) return
+
+    const itemCount = count - 1
+    const maxDeltaScale = MAGNIFICATION_RATIO - 1
+
+    let totalExtra = 0
+    const extras: number[] = new Array(count)
+    for (let i = 0; i < count; i++) {
+      const intensity = cur[i] ?? 0
+      const extra = baseSize * maxDeltaScale * intensity
+      extras[i] = extra
+      totalExtra += extra
+    }
+
+    const canExpandPill = !needsScroll && pillRestWidthRef.current > 0
+    let acc = canExpandPill ? -totalExtra / 2 : 0
+    let dividerShiftX = 0
+
+    for (let i = 0; i < count; i++) {
+      const slot = slots[i]
+      const intensity = cur[i] ?? 0
+      const extra = extras[i]
+      const shiftX = canExpandPill ? acc + extra / 2 : 0
+      acc += extra
+
+      if (i === itemCount - 1) {
+        dividerShiftX = acc
+      }
+
+      const isActive = intensity > 0.0005 || Math.abs(shiftX) > 0.05
+      if (!isActive) {
+        if (slot.wasMoved) {
+          slot.wrap.style.transform = ''
+          if (slot.scale) slot.scale.style.transform = ''
+          if (slot.shadow) {
+            slot.shadow.style.opacity = ''
+            slot.shadow.style.transform = ''
+          }
+          if (slot.tipPos) slot.tipPos.style.transform = ''
+          slot.wasMoved = false
+        }
+        continue
+      }
+
+      slot.wasMoved = true
+      const scale = 1 + maxDeltaScale * intensity
+      const liftY = -intensity * 6
+      const tipLiftY = liftY - extra
+
+      slot.wrap.style.transform =
+        shiftX === 0 ? '' : `translate3d(${shiftX.toFixed(2)}px, 0, 0)`
+      if (slot.scale) {
+        slot.scale.style.transform = `translate3d(0, ${liftY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`
+      }
+      if (slot.shadow) {
+        slot.shadow.style.opacity = (intensity * 0.62).toFixed(3)
+        slot.shadow.style.transform = `translate3d(-50%, 0, 0) scaleX(${(0.55 + intensity * 0.6).toFixed(3)})`
+      }
+      if (slot.tipPos) {
+        slot.tipPos.style.transform = `translate3d(-50%, ${tipLiftY.toFixed(2)}px, 0)`
+      }
+    }
+
+    if (dividerRef.current) {
+      dividerRef.current.style.transform =
+        !canExpandPill || Math.abs(dividerShiftX) <= 0.05
+          ? ''
+          : `translate3d(${dividerShiftX.toFixed(2)}px, 0, 0)`
+    }
+
+    if (pillBgRef.current) {
+      const hoverPad = canExpandPill ? currentHoverPadRef.current : 0
+      const expand = totalExtra + hoverPad
+      if (canExpandPill && expand > 0.05) {
+        const scaleX = (pillRestWidthRef.current + expand) / pillRestWidthRef.current
+        pillBgRef.current.style.transform = `scaleX(${scaleX.toFixed(4)})`
+      } else {
+        pillBgRef.current.style.transform = ''
+      }
+    }
+  }, [baseSize, needsScroll])
+
+  const resetDomImmediately = useCallback(() => {
+    stopAnimation()
+    pointerHoveringRef.current = false
+    const cur = currentRef.current
+    const tgt = targetRef.current
+    for (let i = 0; i < cur.length; i++) {
+      cur[i] = 0
+      tgt[i] = 0
+    }
+    currentHoverPadRef.current = 0
+    targetHoverPadRef.current = 0
+    applyFrameToDom()
+  }, [stopAnimation, applyFrameToDom])
+
+  const cacheDockGeometry = useCallback(() => {
     const nav = navRef.current
     if (!nav) return
-    const slots = nav.querySelectorAll<HTMLElement>('.dock-slot')
-    for (const slot of slots) {
-      slot.style.setProperty('--dock-size', `${baseSize}px`)
-      slot.style.setProperty('--dock-lift', '0px')
-      slot.style.setProperty('--dock-shadow-opacity', '0')
-      slot.style.setProperty('--dock-shadow-scale', '0.55')
+
+    const wraps: HTMLElement[] = []
+    if (itemsWrapRef.current) {
+      const itemEls = itemsWrapRef.current.querySelectorAll<HTMLElement>('.dock-reorder-item')
+      for (const el of itemEls) wraps.push(el)
     }
-  }, [baseSize])
+    if (addBtnRef.current) wraps.push(addBtnRef.current)
+
+    slotCacheRef.current = wraps.map((wrap) => ({
+      wrap,
+      scale: wrap.querySelector<HTMLElement>('.dock-icon-scale'),
+      shadow: wrap.querySelector<HTMLElement>('.dock-slot-shadow'),
+      tipPos: wrap.querySelector<HTMLElement>('.dock-tooltip-pos'),
+      wasMoved: false,
+    }))
+
+    const total = wraps.length
+    if (currentRef.current.length !== total) {
+      currentRef.current = new Array<number>(total).fill(0)
+      targetRef.current = new Array<number>(total).fill(0)
+    }
+
+    const navRect = nav.getBoundingClientRect()
+    const navCenter = navRect.left + navRect.width / 2
+    navCenterXRef.current = navCenter
+    pillRestWidthRef.current = navRect.width
+
+    if (!needsScroll) {
+      restingCentersRef.current = computeRestingCenters(dockItems.length, baseSize)
+    } else {
+      restingCentersRef.current = wraps.map((el) => {
+        const r = el.getBoundingClientRect()
+        return r.left + r.width / 2 - navCenter
+      })
+    }
+  }, [baseSize, dockItems.length, needsScroll])
+
+  const startAnimation = useCallback(() => {
+    navRef.current?.setAttribute('data-animating', 'true')
+    if (animRafRef.current !== null) return
+    lastFrameTsRef.current = 0
+
+    const step = (ts: number) => {
+      const prev = lastFrameTsRef.current || ts
+      lastFrameTsRef.current = ts
+      const dt = Math.min(0.05, Math.max(0.001, (ts - prev) / 1000))
+      const rate = pointerHoveringRef.current ? LERP_ACTIVE : LERP_LEAVE
+      const alpha = 1 - Math.exp(-rate * dt)
+
+      const cur = currentRef.current
+      const tgt = targetRef.current
+      let maxDiff = 0
+
+      for (let i = 0; i < cur.length; i++) {
+        const diff = tgt[i] - cur[i]
+        const absDiff = Math.abs(diff)
+        if (absDiff > maxDiff) maxDiff = absDiff
+        cur[i] = absDiff < SETTLE_EPS ? tgt[i] : cur[i] + diff * alpha
+      }
+
+      const padDiff = targetHoverPadRef.current - currentHoverPadRef.current
+      if (Math.abs(padDiff) > maxDiff) maxDiff = Math.abs(padDiff)
+      currentHoverPadRef.current =
+        Math.abs(padDiff) < 0.02
+          ? targetHoverPadRef.current
+          : currentHoverPadRef.current + padDiff * alpha
+
+      applyFrameToDom()
+
+      if (maxDiff < SETTLE_EPS && Math.abs(padDiff) < 0.05) {
+        for (let i = 0; i < cur.length; i++) cur[i] = tgt[i]
+        currentHoverPadRef.current = targetHoverPadRef.current
+        applyFrameToDom()
+        animRafRef.current = null
+        lastFrameTsRef.current = 0
+        if (!pointerHoveringRef.current) {
+          navRef.current?.removeAttribute('data-animating')
+        }
+        return
+      }
+
+      animRafRef.current = window.requestAnimationFrame(step)
+    }
+
+    animRafRef.current = window.requestAnimationFrame(step)
+  }, [applyFrameToDom])
+
+  const updateTargetsFromClientX = useCallback(
+    (clientX: number) => {
+      const centers = restingCentersRef.current
+      const tgt = targetRef.current
+      const relPointerX = clientX - navCenterXRef.current
+      for (let i = 0; i < tgt.length; i++) {
+        const dist = Math.abs(relPointerX - (centers[i] ?? 0))
+        const t = Math.max(0, 1 - dist / DEFAULT_DISTANCE)
+        tgt[i] = t * t * (3 - 2 * t)
+      }
+      targetHoverPadRef.current = needsScroll ? 0 : HOVER_PAD_TOTAL
+    },
+    [needsScroll],
+  )
 
   useEffect(() => {
-    resetMagnification()
-  }, [resetMagnification, dockItems.length])
+    resetDomImmediately()
+    slotCacheRef.current = []
+    restingCentersRef.current = []
+  }, [resetDomImmediately, dockItems.length, baseSize])
 
   useEffect(() => {
     let rafId: number | null = null
@@ -134,7 +361,8 @@ export function Dock() {
       if (rafId !== null) return
       rafId = window.requestAnimationFrame(() => {
         rafId = null
-        restingCentersRef.current = null
+        slotCacheRef.current = []
+        restingCentersRef.current = []
         const w = window.innerWidth
         const maxDockWidth = w >= 768 ? Math.max(260, w - 610) : Math.max(240, w - 40)
         setMetrics((prev) =>
@@ -148,76 +376,41 @@ export function Dock() {
     return () => {
       window.removeEventListener('resize', onResize)
       if (rafId !== null) window.cancelAnimationFrame(rafId)
-      if (moveRafRef.current !== null) window.cancelAnimationFrame(moveRafRef.current)
+      stopAnimation()
     }
-  }, [])
-
-  const getRestingCenters = (nav: HTMLElement): number[] => {
-    if (!needsScroll) {
-      // Exact math centers avoid stale mid-transition getBoundingClientRect() values
-      // when leaving and re-entering quickly (which made the + button stop reacting).
-      return computeRestingCenters(dockItems.length, baseSize)
-    }
-    const navRect = nav.getBoundingClientRect()
-    const navCenter = navRect.left + navRect.width / 2
-    const slots = nav.querySelectorAll<HTMLElement>('.dock-slot')
-    const centers: number[] = []
-    for (const slot of slots) {
-      const r = slot.getBoundingClientRect()
-      centers.push(r.left + r.width / 2 - navCenter)
-    }
-    return centers
-  }
-
-  const applyMagnification = () => {
-    moveRafRef.current = null
-    const nav = navRef.current
-    if (!nav || isDraggingRef.current) return
-    const px = pointerXRef.current
-    if (!Number.isFinite(px)) {
-      resetMagnification()
-      return
-    }
-    if (!restingCentersRef.current || needsScroll) {
-      restingCentersRef.current = getRestingCenters(nav)
-    }
-    const navRect = nav.getBoundingClientRect()
-    const relPointerX = px - (navRect.left + navRect.width / 2)
-    const slots = nav.querySelectorAll<HTMLElement>('.dock-slot')
-    const centers = restingCentersRef.current ?? []
-
-    for (let i = 0; i < slots.length; i++) {
-      const slot = slots[i]
-      const restingOffset = centers[i] ?? 0
-      const dist = Math.abs(relPointerX - restingOffset)
-      const t = Math.max(0, 1 - dist / DEFAULT_DISTANCE)
-      const intensity = t * t * (3 - 2 * t)
-      const size = baseSize + (magnifiedSize - baseSize) * intensity
-      slot.style.setProperty('--dock-size', `${size.toFixed(1)}px`)
-      slot.style.setProperty('--dock-lift', `${(-intensity * 6).toFixed(1)}px`)
-      slot.style.setProperty('--dock-shadow-opacity', (intensity * 0.62).toFixed(3))
-      slot.style.setProperty('--dock-shadow-scale', (0.55 + intensity * 0.6).toFixed(3))
-    }
-  }
+  }, [stopAnimation])
 
   const handlePointerEnter = (e: React.PointerEvent<HTMLElement>) => {
     if (isDraggingRef.current || e.pointerType === 'touch') return
-    const nav = navRef.current
-    if (nav && (!restingCentersRef.current || needsScroll)) {
-      restingCentersRef.current = getRestingCenters(nav)
+    pointerHoveringRef.current = true
+    if (slotCacheRef.current.length !== dockItems.length + 1 || needsScroll) {
+      cacheDockGeometry()
+    } else if (navRef.current) {
+      // Refresh navCenterX once on enter in case the viewport shifted
+      const navRect = navRef.current.getBoundingClientRect()
+      navCenterXRef.current = navRect.left + navRect.width / 2
+      pillRestWidthRef.current = navRect.width
     }
-    pointerXRef.current = e.clientX
-    if (moveRafRef.current === null) {
-      moveRafRef.current = window.requestAnimationFrame(applyMagnification)
-    }
+    updateTargetsFromClientX(e.clientX)
+    startAnimation()
   }
 
   const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
     if (isDraggingRef.current || e.pointerType === 'touch') return
-    pointerXRef.current = e.clientX
-    if (moveRafRef.current === null) {
-      moveRafRef.current = window.requestAnimationFrame(applyMagnification)
+    if (!pointerHoveringRef.current) {
+      handlePointerEnter(e)
+      return
     }
+    updateTargetsFromClientX(e.clientX)
+    startAnimation()
+  }
+
+  const handlePointerLeave = () => {
+    pointerHoveringRef.current = false
+    const tgt = targetRef.current
+    for (let i = 0; i < tgt.length; i++) tgt[i] = 0
+    targetHoverPadRef.current = 0
+    startAnimation()
   }
 
   /**
@@ -246,10 +439,10 @@ export function Dock() {
         el.style.transform = ''
         el.removeAttribute('data-dragging')
         el.removeAttribute('data-reordering')
-        const slot = el.querySelector<HTMLElement>('.dock-slot')
-        if (slot) {
-          slot.style.setProperty('--dock-shadow-opacity', '0')
-          slot.style.setProperty('--dock-shadow-scale', '0.55')
+        const shadow = el.querySelector<HTMLElement>('.dock-slot-shadow')
+        if (shadow) {
+          shadow.style.opacity = ''
+          shadow.style.transform = ''
         }
       }
     }
@@ -263,24 +456,21 @@ export function Dock() {
         if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return
         activeDrag = true
         isDraggingRef.current = true
-        resetMagnification()
+        resetDomImmediately()
         try {
           anchor.setPointerCapture(pointerId)
         } catch {
           // Ignore if pointer already released
         }
-        // Measure resting centers immediately before applying transforms
         centers = items.map((el) => {
           const r = el.getBoundingClientRect()
           return r.left + r.width / 2
         })
         anchor.setAttribute('data-dragging', 'true')
-        const draggedSlot = anchor.querySelector<HTMLElement>('.dock-slot')
-        if (draggedSlot) {
-          draggedSlot.style.setProperty('--dock-size', `${baseSize}px`)
-          draggedSlot.style.setProperty('--dock-lift', '0px')
-          draggedSlot.style.setProperty('--dock-shadow-opacity', '0.68')
-          draggedSlot.style.setProperty('--dock-shadow-scale', '1.15')
+        const draggedShadow = anchor.querySelector<HTMLElement>('.dock-slot-shadow')
+        if (draggedShadow) {
+          draggedShadow.style.opacity = '0.68'
+          draggedShadow.style.transform = 'translate3d(-50%, 0, 0) scaleX(1.15)'
         }
         for (let i = 0; i < items.length; i++) {
           if (i !== fromIdx) items[i].setAttribute('data-reordering', 'true')
@@ -331,7 +521,8 @@ export function Dock() {
 
       const finalTarget = targetIdx
       cleanupVisuals()
-      restingCentersRef.current = null
+      slotCacheRef.current = []
+      restingCentersRef.current = []
 
       if (finalTarget !== fromIdx) {
         const next = [...dockItems]
@@ -397,6 +588,8 @@ export function Dock() {
     }
   }
 
+  const slotSizeStyle = { width: baseSize, height: baseSize }
+
   return (
     <div className="flex flex-col items-center">
       <Popover.Root open={popoverOpen} onOpenChange={setPopoverOpen}>
@@ -406,15 +599,19 @@ export function Dock() {
             aria-label="Favorite apps dock"
             onPointerEnter={handlePointerEnter}
             onPointerMove={handlePointerMove}
-            onPointerLeave={resetMagnification}
+            onPointerLeave={handlePointerLeave}
             style={{ height: dockHeight, maxWidth: maxDockWidth }}
-            className="glass-panel dock-nav rounded-2xl"
+            className="dock-nav rounded-2xl"
           >
+            {/* Dedicated GPU-scaled glass pill so backdrop-filter never re-layouts on hover */}
+            <div ref={pillBgRef} className="dock-pill-bg glass-panel" aria-hidden="true" />
+
             {dockItems.length > 0 && (
               <>
                 <div
                   ref={itemsWrapRef}
-                  className={`flex items-end gap-2.5 ${
+                  onScroll={needsScroll ? () => { restingCentersRef.current = [] } : undefined}
+                  className={`relative z-10 flex items-end gap-2.5 ${
                     needsScroll
                       ? 'glass-scroll min-w-0 overflow-x-auto pb-0.5'
                       : 'shrink-0 overflow-visible'
@@ -433,23 +630,27 @@ export function Dock() {
                       onContextMenu={(e) => openEdit(item, e)}
                       className="dock-item-wrap dock-reorder-item relative shrink-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
                     >
-                      <div className="dock-slot">
-                        <span
-                          className="dock-tooltip rounded-lg px-2.5 py-1 text-[11px] font-medium"
-                          style={{ color: 'var(--text-primary)' }}
-                        >
-                          {item.title}
+                      <div className="dock-slot" style={slotSizeStyle}>
+                        <span className="dock-tooltip-pos">
+                          <span
+                            className="dock-tooltip rounded-lg px-2.5 py-1 text-[11px] font-medium"
+                            style={{ color: 'var(--text-primary)' }}
+                          >
+                            {item.title}
+                          </span>
                         </span>
                         <span className="dock-slot-shadow" aria-hidden="true" />
-                        <div className="relative z-10 h-full w-full transition-transform active:scale-95">
-                          <SiteIcon
-                            title={item.title}
-                            url={item.url}
-                            iconKey={item.iconKey}
-                            cachedFavicon={item.cachedFavicon}
-                            variant="dock"
-                            tinted={tintedDockIcons}
-                          />
+                        <div className="dock-icon-scale">
+                          <div className="h-full w-full transition-transform active:scale-95">
+                            <SiteIcon
+                              title={item.title}
+                              url={item.url}
+                              iconKey={item.iconKey}
+                              cachedFavicon={item.cachedFavicon}
+                              variant="dock"
+                              tinted={tintedDockIcons}
+                            />
+                          </div>
                         </div>
                       </div>
                     </a>
@@ -457,7 +658,8 @@ export function Dock() {
                 </div>
 
                 <div
-                  className="mb-2 h-7 w-px shrink-0"
+                  ref={dividerRef}
+                  className="dock-divider relative z-10 mb-2 h-7 w-px shrink-0"
                   style={{ backgroundColor: 'var(--outline-variant)' }}
                   aria-hidden="true"
                 />
@@ -465,28 +667,33 @@ export function Dock() {
             )}
 
             <button
+              ref={addBtnRef}
               type="button"
               onClick={openAdd}
               aria-label="Add favorite shortcut"
               className="dock-item-wrap relative z-10 shrink-0 cursor-pointer rounded-xl border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
             >
-              <div className="dock-slot">
-                <span
-                  className="dock-tooltip rounded-lg px-2.5 py-1 text-[11px] font-medium"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  Add shortcut (right-click icon to edit)
+              <div className="dock-slot" style={slotSizeStyle}>
+                <span className="dock-tooltip-pos">
+                  <span
+                    className="dock-tooltip rounded-lg px-2.5 py-1 text-[11px] font-medium"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    Add shortcut (right-click icon to edit)
+                  </span>
                 </span>
                 <span className="dock-slot-shadow" aria-hidden="true" />
-                <div
-                  className="relative z-10 flex h-full w-full items-center justify-center rounded-[22%] border transition-transform active:scale-95"
-                  style={{
-                    backgroundColor: 'var(--surface-card)',
-                    borderColor: 'var(--outline-variant)',
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <Plus size={Math.max(15, Math.round(baseSize * 0.44))} weight="regular" />
+                <div className="dock-icon-scale">
+                  <div
+                    className="flex h-full w-full items-center justify-center rounded-[22%] border transition-transform active:scale-95"
+                    style={{
+                      backgroundColor: 'var(--surface-card)',
+                      borderColor: 'var(--outline-variant)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <Plus size={Math.max(15, Math.round(baseSize * 0.44))} weight="regular" />
+                  </div>
                 </div>
               </div>
             </button>
