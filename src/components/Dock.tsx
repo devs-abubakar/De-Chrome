@@ -27,13 +27,44 @@ interface DockFormState {
   iconKey: string
 }
 
+function computeWaveHeadroom(size: number): number {
+  const delta = size * (MAGNIFICATION_RATIO - 1)
+  // Smoothstep wave over [-D, D] has integral equal to D, so peak total extra
+  // width across all icons is bounded by (D / step) * delta plus edge buffer.
+  return Math.ceil((DEFAULT_DISTANCE / (size + DOCK_GAP)) * delta) + 18
+}
+
+function computeDockLayoutWidth(itemCount: number, size: number): number {
+  const dividerFixed = itemCount > 0 ? DOCK_GAP + 1 + DOCK_GAP : 0
+  const chromeFixed = 34 // hover padding-inline (16px * 2) + border (1px * 2)
+  const itemsWidth = itemCount > 0 ? itemCount * size + (itemCount - 1) * DOCK_GAP : 0
+  return itemsWidth + dividerFixed + size + chromeFixed
+}
+
 function computeBaseSize(itemCount: number, viewportWidth: number): number {
   const maxDockWidth =
     viewportWidth >= 768 ? Math.max(260, viewportWidth - 610) : Math.max(240, viewportWidth - 40)
-  const slots = itemCount + 1
-  const innerBudget = maxDockWidth - 48 - slots * DOCK_GAP
-  const fit = Math.floor(innerBudget / Math.max(1, slots))
-  return Math.max(MIN_BASE_SIZE, Math.min(MAX_BASE_SIZE, fit))
+  for (let size = MAX_BASE_SIZE; size >= MIN_BASE_SIZE; size--) {
+    if (computeDockLayoutWidth(itemCount, size) + computeWaveHeadroom(size) <= maxDockWidth) {
+      return size
+    }
+  }
+  return MIN_BASE_SIZE
+}
+
+function computeRestingCenters(itemCount: number, size: number): number[] {
+  if (itemCount <= 0) return [0]
+  const itemsWidth = itemCount * size + (itemCount - 1) * DOCK_GAP
+  const dividerBlock = DOCK_GAP + 1 + DOCK_GAP
+  const contentWidth = itemsWidth + dividerBlock + size
+  const leftStart = -contentWidth / 2
+  const centers: number[] = []
+  for (let i = 0; i < itemCount; i++) {
+    centers.push(leftStart + i * (size + DOCK_GAP) + size / 2)
+  }
+  // Add (+) button sits cleanly after the divider
+  centers.push(leftStart + itemsWidth + dividerBlock + size / 2)
+  return centers
 }
 
 /**
@@ -77,7 +108,7 @@ export function Dock() {
   const magnifiedSize = Math.round(baseSize * MAGNIFICATION_RATIO)
   const dockHeight = Math.max(52, baseSize + 20)
   const maxDockWidth = metrics.maxDockWidth
-  const needsScroll = (dockItems.length + 1) * (baseSize + DOCK_GAP) + 48 > maxDockWidth
+  const needsScroll = computeDockLayoutWidth(dockItems.length, baseSize) > maxDockWidth
 
   const resetMagnification = useCallback(() => {
     pointerXRef.current = Infinity
@@ -121,7 +152,12 @@ export function Dock() {
     }
   }, [])
 
-  const snapshotRestingCenters = (nav: HTMLElement) => {
+  const getRestingCenters = (nav: HTMLElement): number[] => {
+    if (!needsScroll) {
+      // Exact math centers avoid stale mid-transition getBoundingClientRect() values
+      // when leaving and re-entering quickly (which made the + button stop reacting).
+      return computeRestingCenters(dockItems.length, baseSize)
+    }
     const navRect = nav.getBoundingClientRect()
     const navCenter = navRect.left + navRect.width / 2
     const slots = nav.querySelectorAll<HTMLElement>('.dock-slot')
@@ -130,7 +166,7 @@ export function Dock() {
       const r = slot.getBoundingClientRect()
       centers.push(r.left + r.width / 2 - navCenter)
     }
-    restingCentersRef.current = centers
+    return centers
   }
 
   const applyMagnification = () => {
@@ -142,8 +178,8 @@ export function Dock() {
       resetMagnification()
       return
     }
-    if (!restingCentersRef.current) {
-      snapshotRestingCenters(nav)
+    if (!restingCentersRef.current || needsScroll) {
+      restingCentersRef.current = getRestingCenters(nav)
     }
     const navRect = nav.getBoundingClientRect()
     const relPointerX = px - (navRect.left + navRect.width / 2)
@@ -167,8 +203,8 @@ export function Dock() {
   const handlePointerEnter = (e: React.PointerEvent<HTMLElement>) => {
     if (isDraggingRef.current || e.pointerType === 'touch') return
     const nav = navRef.current
-    if (nav && !restingCentersRef.current) {
-      snapshotRestingCenters(nav)
+    if (nav && (!restingCentersRef.current || needsScroll)) {
+      restingCentersRef.current = getRestingCenters(nav)
     }
     pointerXRef.current = e.clientX
     if (moveRafRef.current === null) {
@@ -378,8 +414,10 @@ export function Dock() {
               <>
                 <div
                   ref={itemsWrapRef}
-                  className={`flex min-w-0 items-end gap-2.5 ${
-                    needsScroll ? 'glass-scroll overflow-x-auto pb-0.5' : 'overflow-visible'
+                  className={`flex items-end gap-2.5 ${
+                    needsScroll
+                      ? 'glass-scroll min-w-0 overflow-x-auto pb-0.5'
+                      : 'shrink-0 overflow-visible'
                   }`}
                 >
                   {dockItems.map((item, idx) => (
@@ -430,7 +468,7 @@ export function Dock() {
               type="button"
               onClick={openAdd}
               aria-label="Add favorite shortcut"
-              className="dock-item-wrap shrink-0 cursor-pointer rounded-xl border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+              className="dock-item-wrap relative z-10 shrink-0 cursor-pointer rounded-xl border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
             >
               <div className="dock-slot">
                 <span
