@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as Popover from '@radix-ui/react-popover'
 import {
   CaretLeft,
@@ -25,7 +25,26 @@ const SCROLL_STEP_PX = 180
  *   full-name hover tooltips for truncated tabs, and fixed + Add button.
  */
 export function PagesBar() {
-  const pages = useDashboardStore((s) => s.pages)
+  // Subscribe to a compact primitive signature so editing/toggling/reordering items
+  // inside a page never triggers a PagesBar re-render.
+  const pagesSignature = useDashboardStore((s) =>
+    s.pages
+      .map((p) => `${p.id}\0${p.name}\0${p.tasks.length}\0${p.bookmarks.length}\0${p.dockItems.length}`)
+      .join('\n'),
+  )
+  const pages = useMemo(() => {
+    if (!pagesSignature) return []
+    return pagesSignature.split('\n').map((row) => {
+      const [id, name, tasksCount, bookmarksCount, dockCount] = row.split('\0')
+      return {
+        id,
+        name,
+        tasksCount: Number(tasksCount),
+        bookmarksCount: Number(bookmarksCount),
+        dockCount: Number(dockCount),
+      }
+    })
+  }, [pagesSignature])
   const activePageId = useDashboardStore((s) => s.activePageId)
   const switchPage = useDashboardStore((s) => s.switchPage)
   const addPage = useDashboardStore((s) => s.addPage)
@@ -286,7 +305,7 @@ export function PagesBar() {
               {pages.map((page) => {
                 const isActive = page.id === activePageId
                 const isEditing = editingId === page.id
-                const counts = `${page.tasks.length} tasks • ${page.bookmarks.length} links • ${page.dockItems.length} dock`
+                const counts = `${page.tasksCount} tasks • ${page.bookmarksCount} links • ${page.dockCount} dock`
 
                 return (
                   <li key={page.id} className="glass-subcard rounded-xl px-2.5 py-2">
