@@ -28,7 +28,6 @@ import { useDashboardStore } from './store/useDashboardStore'
 
 function App() {
   const hydrated = useDashboardStore((s) => s.hydrated)
-  const pages = useDashboardStore((s) => s.pages)
   const activePageId = useDashboardStore((s) => s.activePageId)
   const wallpaperPreset = useDashboardStore((s) => s.settings.wallpaperPreset)
   const wallpaperKind = useDashboardStore((s) => s.settings.wallpaperKind)
@@ -342,20 +341,33 @@ function App() {
     }
   }, [hydrated])
 
-  // Mirror lightweight page metadata to chrome.storage.local for right-click context menus
-  const pageMetaSyncedOnceRef = useRef(false)
+  // Mirror lightweight page metadata via store subscription so item edits never re-render App
   useEffect(() => {
     if (!hydrated) return
-    if (!pageMetaSyncedOnceRef.current) {
-      pageMetaSyncedOnceRef.current = true
-      void syncPageMetaToStorage(pages, activePageId)
-      return
+    const initial = useDashboardStore.getState()
+    void syncPageMetaToStorage(initial.pages, initial.activePageId)
+
+    let timer: number | null = null
+    let lastPagesRef = initial.pages
+    let lastActiveId = initial.activePageId
+
+    const unsubscribe = useDashboardStore.subscribe((state) => {
+      if (state.pages === lastPagesRef && state.activePageId === lastActiveId) return
+      lastPagesRef = state.pages
+      lastActiveId = state.activePageId
+      if (timer !== null) window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        timer = null
+        const cur = useDashboardStore.getState()
+        void syncPageMetaToStorage(cur.pages, cur.activePageId)
+      }, 150)
+    })
+
+    return () => {
+      unsubscribe()
+      if (timer !== null) window.clearTimeout(timer)
     }
-    const timer = window.setTimeout(() => {
-      void syncPageMetaToStorage(pages, activePageId)
-    }, 150)
-    return () => window.clearTimeout(timer)
-  }, [hydrated, pages, activePageId])
+  }, [hydrated])
 
   // Wire Chrome extension quick-save inbox (public/background.js) into Bookmarks / Dock
   useEffect(() => {
@@ -379,13 +391,8 @@ function App() {
     const unsubscribe = subscribeToQuickSaveInbox(() => {
       void syncInbox()
     })
-    const onFocus = () => {
-      void syncInbox()
-    }
-    window.addEventListener('focus', onFocus)
     return () => {
       unsubscribe()
-      window.removeEventListener('focus', onFocus)
     }
   }, [hydrated, importQuickSaves])
 
