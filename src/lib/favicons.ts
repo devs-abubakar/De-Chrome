@@ -81,6 +81,8 @@ export function getMonogram(title: string, url: string): string {
 const FAVICON_CACHE_NAME = 'dechrome-favicons-v1'
 const FAVICON_URL_PREFIX = '/__dechrome_favicon__/'
 const FAVICON_META_KEY = 'dechrome-favicon-meta-v2'
+const FAVICON_PRUNE_TS_KEY = 'dechrome-favicon-prune-ts-v1'
+const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000 // prune at most once per day
 const LEGACY_META_KEY = 'dechrome-favicon-meta-v1'
 const LEGACY_IDB_PREFIX = 'favicon:'
 const DEV_BLOB_PREFIX = 'favicon-webp:'
@@ -106,10 +108,22 @@ export interface FetchFaviconOptions {
 
 const IN_FLIGHT = new Map<string, Promise<string | null>>()
 const DEV_OBJECT_URLS = new Map<string, string>()
+const SHARED_URL_MEMO = new Map<string, string>()
 const LISTENERS = new Set<FaviconListener>()
 
 let metaCache: FaviconMetaMap | null = null
 let metaSaveTimer: number | null = null
+let sharedCachePromise: Promise<Cache> | null = null
+
+function openSharedCache(): Promise<Cache> {
+  if (!sharedCachePromise) {
+    sharedCachePromise = caches.open(FAVICON_CACHE_NAME).catch((err) => {
+      sharedCachePromise = null
+      throw err
+    })
+  }
+  return sharedCachePromise
+}
 
 function normalizeHost(pageUrl: string): string {
   return getHostname(pageUrl).toLowerCase().replace(/\.$/, '')
@@ -150,6 +164,7 @@ export function subscribeFaviconUpdates(listener: FaviconListener): () => void {
 /** Releases temporary dev object URLs and in-memory metadata when tab stays hidden. */
 export function evictFaviconMemo(): void {
   metaCache = null
+  SHARED_URL_MEMO.clear()
   for (const objectUrl of DEV_OBJECT_URLS.values()) {
     URL.revokeObjectURL(objectUrl)
   }
@@ -285,7 +300,7 @@ async function storeNormalizedIcon(host: string, webpBlob: Blob): Promise<string
   const ts = Date.now()
   if (canUseSharedCache()) {
     try {
-      const cache = await caches.open(FAVICON_CACHE_NAME)
+      const cache = await openSharedCache()
       await cache.put(
         getCachePath(host),
         new Response(webpBlob, {
@@ -297,6 +312,7 @@ async function storeNormalizedIcon(host: string, webpBlob: Blob): Promise<string
       )
       await updateMeta(host, { status: 'ok', ts })
       const url = buildSharedUrl(host, ts)
+      if (url) SHARED_URL_MEMO.set(host, url)
       emitUpdate(host, url)
       return url
     } catch {
@@ -323,12 +339,16 @@ export async function getCachedFaviconUrl(pageUrl: string): Promise<string | nul
   if (!host) return null
 
   if (canUseSharedCache()) {
+    const memoized = SHARED_URL_MEMO.get(host)
+    if (memoized) return memoized
     try {
-      const cache = await caches.open(FAVICON_CACHE_NAME)
+      const cache = await openSharedCache()
       const match = await cache.match(getCachePath(host))
       if (match) {
         const meta = await readMeta()
-        return buildSharedUrl(host, meta[host]?.ts)
+        const sharedUrl = buildSharedUrl(host, meta[host]?.ts)
+        if (sharedUrl) SHARED_URL_MEMO.set(host, sharedUrl)
+        return sharedUrl
       }
     } catch {
       // Fall through
@@ -512,7 +532,17 @@ export async function ensureFaviconsForUrls(urls: string[]): Promise<void> {
  * enforces the MAX_CACHED_ICONS cap (evicting oldest entries), and migrates/cleans
  * legacy `favicon:<host>:<size>` IndexedDB keys left from older builds.
  */
-export async function pruneFaviconCache(activeUrls: string[]): Promise<void> {
+export async function pruneFaviconCache(activeUrls: string[], force = false): Promise<void> {
+  if (!force && typeof window !== 'undefined') {
+    try {
+      const lastRun = Number(window.localStorage.getItem(FAVICON_PRUNE_TS_KEY) || '0')
+      if (lastRun > 0 && Date.now() - lastRun < PRUNE_INTERVAL_MS) return
+      window.localStorage.setItem(FAVICON_PRUNE_TS_KEY, String(Date.now()))
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+
   const activeHosts = new Set<string>()
   for (const url of activeUrls) {
     if (detectIconKey(url)) continue
@@ -523,19 +553,21 @@ export async function pruneFaviconCache(activeUrls: string[]): Promise<void> {
   const meta = await readMeta()
   let metaDirty = false
 
-  // Remove orphaned entries from shared Cache API + enforce hard count cap
+  // Remove orphaned entries from shared Cache API + enforce hard count cap in parallel
   if (canUseSharedCache()) {
     try {
-      const cache = await caches.open(FAVICON_CACHE_NAME)
+      const cache = await openSharedCache()
       const requests = await cache.keys()
       const kept: Array<{ host: string; request: Request; ts: number }> = []
+      const deleteTasks: Promise<boolean>[] = []
 
       for (const req of requests) {
         const pathname = new URL(req.url).pathname
         if (!pathname.startsWith(FAVICON_URL_PREFIX)) continue
         const host = decodeURIComponent(pathname.slice(FAVICON_URL_PREFIX.length))
         if (!activeHosts.has(host)) {
-          await cache.delete(req)
+          deleteTasks.push(cache.delete(req))
+          SHARED_URL_MEMO.delete(host)
           if (host in meta) {
             delete meta[host]
             metaDirty = true
@@ -549,10 +581,15 @@ export async function pruneFaviconCache(activeUrls: string[]): Promise<void> {
         kept.sort((a, b) => a.ts - b.ts)
         const evictCount = kept.length - MAX_CACHED_ICONS
         for (let i = 0; i < evictCount; i++) {
-          await cache.delete(kept[i].request)
+          deleteTasks.push(cache.delete(kept[i].request))
+          SHARED_URL_MEMO.delete(kept[i].host)
           delete meta[kept[i].host]
           metaDirty = true
         }
+      }
+
+      if (deleteTasks.length > 0) {
+        await Promise.all(deleteTasks)
       }
     } catch {
       // Ignore cache API errors
@@ -571,19 +608,20 @@ export async function pruneFaviconCache(activeUrls: string[]): Promise<void> {
     scheduleMetaWrite()
   }
 
-  // Clean up orphaned dev blob entries & legacy base64 IDB keys
+  // Clean up orphaned dev blob entries & legacy base64 IDB keys in parallel
   try {
     const allKeys = await keys()
+    const idbTasks: Promise<void>[] = []
     for (const key of allKeys) {
       if (typeof key !== 'string') continue
       if (key === LEGACY_META_KEY) {
-        await del(key)
+        idbTasks.push(del(key))
         continue
       }
       if (key.startsWith(DEV_BLOB_PREFIX)) {
         const host = key.slice(DEV_BLOB_PREFIX.length)
         if (!activeHosts.has(host)) {
-          await del(key)
+          idbTasks.push(del(key))
           const obj = DEV_OBJECT_URLS.get(host)
           if (obj) {
             URL.revokeObjectURL(obj)
@@ -591,14 +629,21 @@ export async function pruneFaviconCache(activeUrls: string[]): Promise<void> {
           }
         }
       } else if (key.startsWith(LEGACY_IDB_PREFIX)) {
-        const raw = await get<string>(key)
-        const parts = key.split(':')
-        const host = parts.slice(1, -1).join(':')
-        if (typeof raw === 'string' && raw.startsWith('data:image/') && activeHosts.has(host)) {
-          await migrateLegacyFavicon(`https://${host}`, 64, raw)
-        }
-        await del(key)
+        idbTasks.push(
+          (async () => {
+            const raw = await get<string>(key)
+            const parts = key.split(':')
+            const host = parts.slice(1, -1).join(':')
+            if (typeof raw === 'string' && raw.startsWith('data:image/') && activeHosts.has(host)) {
+              await migrateLegacyFavicon(`https://${host}`, 64, raw)
+            }
+            await del(key)
+          })(),
+        )
       }
+    }
+    if (idbTasks.length > 0) {
+      await Promise.all(idbTasks)
     }
   } catch {
     // Ignore IDB errors

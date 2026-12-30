@@ -8,9 +8,14 @@ import type {
 } from '../types'
 
 const INBOX_KEY = 'inbox'
-const PAGE_META_KEY = 'pageMeta'
+const PAGE_NAMES_KEY = 'pageNames'
+const PAGE_URLS_KEY = 'pageUrls'
+const PAGE_META_KEY = 'pageMeta' // legacy fallback read only
 const ACTIVE_PAGE_KEY = 'activePageId'
 const PENDING_PICKER_KEY = 'pendingPicker'
+
+let lastPageNamesSig: string | null = null
+let lastActivePageSynced: string | null = null
 
 interface ChromeLike {
   storage?: {
@@ -118,8 +123,10 @@ function sanitizePageMeta(raw: unknown): PageMetaEntry[] {
 }
 
 /**
- * Mirrors lightweight page metadata (names + normalized URL sets) to chrome.storage.local
- * so the background context menu and multi-page picker stay in sync without reading IDB.
+ * Mirrors lightweight page metadata to chrome.storage.local split into two keys:
+ * - `pageNames` ({ id, name }[]) — written ONLY when page IDs/names change so the
+ *   background service worker doesn't wake up on every bookmark/dock edit.
+ * - `pageUrls` (Record<pageId, { bookmarkUrls, dockUrls }>) — used for duplicate checks.
  */
 export async function syncPageMetaToStorage(
   pages: DashboardPage[],
@@ -128,16 +135,26 @@ export async function syncPageMetaToStorage(
   const local = getChromeApi()?.storage?.local
   if (!local) return
   try {
-    const pageMeta: PageMetaEntry[] = pages.map((page) => ({
-      id: page.id,
-      name: page.name,
-      bookmarkUrls: Array.from(new Set(page.bookmarks.map((b) => normalizeUrlKey(b.url)))),
-      dockUrls: Array.from(new Set(page.dockItems.map((d) => normalizeUrlKey(d.url)))),
-    }))
-    await local.set({
-      [PAGE_META_KEY]: pageMeta,
-      [ACTIVE_PAGE_KEY]: activePageId,
-    })
+    const pageNames = pages.map((p) => ({ id: p.id, name: p.name }))
+    const namesSig = pageNames.map((p) => `${p.id}\0${p.name}`).join('\n')
+    const pageUrls: Record<string, { bookmarkUrls: string[]; dockUrls: string[] }> = {}
+    for (const page of pages) {
+      pageUrls[page.id] = {
+        bookmarkUrls: Array.from(new Set(page.bookmarks.map((b) => normalizeUrlKey(b.url)))),
+        dockUrls: Array.from(new Set(page.dockItems.map((d) => normalizeUrlKey(d.url)))),
+      }
+    }
+
+    const payload: Record<string, unknown> = { [PAGE_URLS_KEY]: pageUrls }
+    if (namesSig !== lastPageNamesSig) {
+      payload[PAGE_NAMES_KEY] = pageNames
+      lastPageNamesSig = namesSig
+    }
+    if (activePageId !== lastActivePageSynced) {
+      payload[ACTIVE_PAGE_KEY] = activePageId
+      lastActivePageSynced = activePageId
+    }
+    await local.set(payload)
   } catch {
     // Ignore storage write errors
   }
@@ -151,11 +168,44 @@ export async function readPageMetaFromStorage(): Promise<{
   const local = getChromeApi()?.storage?.local
   if (!local) return { pages: [], activePageId: null, queuedInbox: [] }
   try {
-    const result = await local.get([PAGE_META_KEY, ACTIVE_PAGE_KEY, INBOX_KEY])
-    const pages = sanitizePageMeta(result?.[PAGE_META_KEY])
+    const result = await local.get([
+      PAGE_NAMES_KEY,
+      PAGE_URLS_KEY,
+      PAGE_META_KEY,
+      ACTIVE_PAGE_KEY,
+      INBOX_KEY,
+    ])
     const activePageId =
       typeof result?.[ACTIVE_PAGE_KEY] === 'string' ? (result[ACTIVE_PAGE_KEY] as string) : null
     const queuedInbox = sanitizeInboxEntries(result?.[INBOX_KEY])
+
+    const rawNames = Array.isArray(result?.[PAGE_NAMES_KEY]) ? result[PAGE_NAMES_KEY] : null
+    const rawUrls =
+      result?.[PAGE_URLS_KEY] && typeof result[PAGE_URLS_KEY] === 'object'
+        ? (result[PAGE_URLS_KEY] as Record<string, { bookmarkUrls?: unknown; dockUrls?: unknown }>)
+        : null
+
+    let pages: PageMetaEntry[]
+    if (rawNames && rawNames.length > 0) {
+      pages = rawNames
+        .filter((p): p is { id: string; name?: string } => typeof p === 'object' && p !== null && typeof (p as { id?: unknown }).id === 'string')
+        .map((p) => {
+          const urls = rawUrls?.[p.id]
+          return {
+            id: p.id,
+            name: typeof p.name === 'string' && p.name.trim() ? p.name.trim() : 'Page',
+            bookmarkUrls: Array.isArray(urls?.bookmarkUrls)
+              ? urls.bookmarkUrls.filter((u): u is string => typeof u === 'string')
+              : [],
+            dockUrls: Array.isArray(urls?.dockUrls)
+              ? urls.dockUrls.filter((u): u is string => typeof u === 'string')
+              : [],
+          }
+        })
+    } else {
+      pages = sanitizePageMeta(result?.[PAGE_META_KEY])
+    }
+
     return { pages, activePageId, queuedInbox }
   } catch {
     return { pages: [], activePageId: null, queuedInbox: [] }

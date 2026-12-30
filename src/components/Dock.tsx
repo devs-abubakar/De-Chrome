@@ -63,7 +63,7 @@ export function Dock() {
   const [error, setError] = useState<string | null>(null)
   const [metrics, setMetrics] = useState(() => {
     const w = typeof window !== 'undefined' ? window.innerWidth : 1280
-    const maxDockWidth = w >= 768 ? Math.max(260, w - 560) : Math.max(240, w - 40)
+    const maxDockWidth = w >= 768 ? Math.max(260, w - 610) : Math.max(240, w - 40)
     return { width: w, maxDockWidth }
   })
   const [form, setForm] = useState<DockFormState>({
@@ -105,7 +105,7 @@ export function Dock() {
         rafId = null
         restingCentersRef.current = null
         const w = window.innerWidth
-        const maxDockWidth = w >= 768 ? Math.max(260, w - 560) : Math.max(240, w - 40)
+        const maxDockWidth = w >= 768 ? Math.max(260, w - 610) : Math.max(240, w - 40)
         setMetrics((prev) =>
           prev.maxDockWidth === maxDockWidth && prev.width === w
             ? prev
@@ -397,7 +397,7 @@ export function Dock() {
                     >
                       <div className="dock-slot">
                         <span
-                          className="dock-tooltip glass-solid rounded-lg px-2.5 py-1 text-[11px] font-medium"
+                          className="dock-tooltip rounded-lg px-2.5 py-1 text-[11px] font-medium"
                           style={{ color: 'var(--text-primary)' }}
                         >
                           {item.title}
@@ -434,7 +434,7 @@ export function Dock() {
             >
               <div className="dock-slot">
                 <span
-                  className="dock-tooltip glass-solid rounded-lg px-2.5 py-1 text-[11px] font-medium"
+                  className="dock-tooltip rounded-lg px-2.5 py-1 text-[11px] font-medium"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   Add shortcut (right-click icon to edit)

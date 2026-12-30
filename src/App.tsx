@@ -28,7 +28,6 @@ import { useDashboardStore } from './store/useDashboardStore'
 
 function App() {
   const hydrated = useDashboardStore((s) => s.hydrated)
-  const pages = useDashboardStore((s) => s.pages)
   const activePageId = useDashboardStore((s) => s.activePageId)
   const wallpaperPreset = useDashboardStore((s) => s.settings.wallpaperPreset)
   const wallpaperKind = useDashboardStore((s) => s.settings.wallpaperKind)
@@ -41,6 +40,7 @@ function App() {
   const manualAccent = useDashboardStore((s) => s.settings.manualAccent)
   const tintStrength = useDashboardStore((s) => s.settings.tintStrength)
   const themeTokens = useDashboardStore((s) => s.themeTokens)
+  const themeConfigKey = useDashboardStore((s) => s.themeConfigKey)
   const extractedPalette = useDashboardStore((s) => s.extractedPalette)
   const paletteCacheKey = useDashboardStore((s) => s.paletteCacheKey)
   const setThemeTokens = useDashboardStore((s) => s.setThemeTokens)
@@ -49,6 +49,7 @@ function App() {
 
   const [wallpaperUrl, setWallpaperUrl] = useState<string>(defaultWallpaper)
   const [posterUrl, setPosterUrl] = useState<string | null>(null)
+  const [loadedWallpaperKey, setLoadedWallpaperKey] = useState<string | null>(null)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
   const [profileEmail, setProfileEmail] = useState<string | null>(null)
   const [wallpaperVersion, setWallpaperVersion] = useState(0)
@@ -66,6 +67,10 @@ function App() {
   const posterObjRef = useRef<string | null>(null)
   const avatarObjRef = useRef<string | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const tasksSlotRef = useRef<HTMLDivElement>(null)
+  const bookmarksSlotRef = useRef<HTMLDivElement>(null)
+  const dockSlotRef = useRef<HTMLDivElement>(null)
+  const prevPageIdRef = useRef<string>(activePageId)
 
   // Apply persisted/sync-cached theme tokens immediately for zero-flash paint
   useEffect(() => {
@@ -168,6 +173,9 @@ function App() {
         setPosterUrl(null)
       }
 
+      const assetCacheKey =
+        preset === 'custom' ? `custom:${kind}:${wpKey ?? 'none'}` : 'default:v2'
+
       if (avBlob) {
         const nextUrl = URL.createObjectURL(avBlob)
         if (avatarObjRef.current) URL.revokeObjectURL(avatarObjRef.current)
@@ -180,6 +188,7 @@ function App() {
         }
         setAvatarUrl(null)
       }
+      setLoadedWallpaperKey(assetCacheKey)
     }
 
     void loadAssets()
@@ -232,14 +241,27 @@ function App() {
       ? `custom:${wallpaperKind}:${customWallpaperKey ?? 'none'}`
       : 'default:v2'
 
+  const currentThemeConfigKey = `${currentCacheKey}|${glassMode}|${colorScheme}|${autoTheme ? '1' : '0'}|${manualAccent}|${tintStrength}`
+
   useEffect(() => {
     if (!hydrated) return
+    // Skip importing the 97 KB Material Color Utilities bundle when the exact
+    // same wallpaper + theme configuration is already cached and painted.
+    if (
+      themeConfigKey === currentThemeConfigKey &&
+      extractedPalette &&
+      paletteCacheKey === currentCacheKey
+    ) {
+      return
+    }
     let cancelled = false
 
     const updateTheme = async () => {
-      if (wallpaperPreset === 'custom' && wallpaperUrl === defaultWallpaper) return
-
       const needsExtract = !extractedPalette || paletteCacheKey !== currentCacheKey
+      // Wait until loadAssets() finishes updating wallpaperUrl/posterUrl for the
+      // current key so we never extract colors from the previous wallpaper.
+      if (needsExtract && loadedWallpaperKey !== currentCacheKey) return
+
       const { buildThemeTokens, extractWallpaperPalette } = await import('./lib/themeExtractor')
 
       let palette = extractedPalette
@@ -261,7 +283,7 @@ function App() {
         manualAccent,
         tintStrength,
       })
-      setThemeTokens(tokens)
+      setThemeTokens(tokens, currentThemeConfigKey)
       applyThemeTokens(tokens)
     }
 
@@ -273,10 +295,13 @@ function App() {
     hydrated,
     wallpaperUrl,
     posterUrl,
+    loadedWallpaperKey,
     wallpaperPreset,
     wallpaperKind,
     customWallpaperKey,
     currentCacheKey,
+    currentThemeConfigKey,
+    themeConfigKey,
     extractedPalette,
     paletteCacheKey,
     glassMode,
@@ -320,20 +345,46 @@ function App() {
     }
   }, [hydrated])
 
-  // Mirror lightweight page metadata to chrome.storage.local for right-click context menus
-  const pageMetaSyncedOnceRef = useRef(false)
+  // Mirror lightweight page metadata via store subscription so item edits never re-render App
   useEffect(() => {
     if (!hydrated) return
-    if (!pageMetaSyncedOnceRef.current) {
-      pageMetaSyncedOnceRef.current = true
-      void syncPageMetaToStorage(pages, activePageId)
-      return
+    const initial = useDashboardStore.getState()
+    void syncPageMetaToStorage(initial.pages, initial.activePageId)
+
+    let timer: number | null = null
+    let lastPagesRef = initial.pages
+    let lastActiveId = initial.activePageId
+
+    const unsubscribe = useDashboardStore.subscribe((state) => {
+      if (state.pages === lastPagesRef && state.activePageId === lastActiveId) return
+      lastPagesRef = state.pages
+      lastActiveId = state.activePageId
+      if (timer !== null) window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        timer = null
+        const cur = useDashboardStore.getState()
+        void syncPageMetaToStorage(cur.pages, cur.activePageId)
+      }, 150)
+    })
+
+    return () => {
+      unsubscribe()
+      if (timer !== null) window.clearTimeout(timer)
     }
-    const timer = window.setTimeout(() => {
-      void syncPageMetaToStorage(pages, activePageId)
-    }, 150)
-    return () => window.clearTimeout(timer)
-  }, [hydrated, pages, activePageId])
+  }, [hydrated])
+
+  // Replay subtle entrance animation when switching pages without remounting panel trees
+  useEffect(() => {
+    if (prevPageIdRef.current === activePageId) return
+    prevPageIdRef.current = activePageId
+    const slots = [tasksSlotRef.current, bookmarksSlotRef.current, dockSlotRef.current]
+    for (const el of slots) {
+      if (!el) continue
+      el.classList.remove('page-swap')
+      void el.offsetWidth
+      el.classList.add('page-swap')
+    }
+  }, [activePageId])
 
   // Wire Chrome extension quick-save inbox (public/background.js) into Bookmarks / Dock
   useEffect(() => {
@@ -357,13 +408,8 @@ function App() {
     const unsubscribe = subscribeToQuickSaveInbox(() => {
       void syncInbox()
     })
-    const onFocus = () => {
-      void syncInbox()
-    }
-    window.addEventListener('focus', onFocus)
     return () => {
       unsubscribe()
-      window.removeEventListener('focus', onFocus)
     }
   }, [hydrated, importQuickSaves])
 
@@ -429,15 +475,15 @@ function App() {
           <PagesBar />
         </div>
 
-        <div key={`tasks-${activePageId}`} className="area-tasks page-swap">
+        <div ref={tasksSlotRef} className="area-tasks">
           <TasksPanel />
         </div>
 
-        <div key={`bookmarks-${activePageId}`} className="area-bookmarks page-swap">
+        <div ref={bookmarksSlotRef} className="area-bookmarks">
           <BookmarksPanel />
         </div>
 
-        <div key={`dock-${activePageId}`} className="area-dock page-swap">
+        <div ref={dockSlotRef} className="area-dock">
           <Dock />
         </div>
 
