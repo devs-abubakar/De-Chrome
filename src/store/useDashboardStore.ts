@@ -13,7 +13,7 @@ import {
   readCachedThemeTokens,
   writeCachedThemeTokens,
 } from '../lib/themeTokens'
-import { getHostname } from '../lib/url'
+import { getHostname, normalizeUrlKey } from '../lib/url'
 import type {
   BackupPayload,
   BookmarkItem,
@@ -22,6 +22,7 @@ import type {
   ExtractedPalette,
   ProfileSettings,
   QuickSaveEntry,
+  QuickSaveTarget,
   TaskItem,
   TaskTag,
   ThemeTokens,
@@ -542,38 +543,113 @@ export const useDashboardStore = create<DashboardState>()(
 
       importQuickSaves: (entries) => {
         if (entries.length === 0) return 0
-        const existingUrls = new Set(get().bookmarks.map((b) => b.url.replace(/\/+$/, '')))
-        const added: BookmarkItem[] = []
+        const state = get()
+        const syncedPages = syncActivePage(state, {
+          tasks: state.tasks,
+          bookmarks: state.bookmarks,
+          dockItems: state.dockItems,
+        })
+
+        // Clone per-page bookmark/dock arrays lazily only for pages we actually touch
+        const pendingBookmarks = new Map<string, BookmarkItem[]>()
+        const pendingDock = new Map<string, DockItem[]>()
+        const bookmarkKeysByPage = new Map<string, Set<string>>()
+        const dockKeysByPage = new Map<string, Set<string>>()
+        const pagesById = new Map(syncedPages.map((p) => [p.id, p]))
+        const faviconsToFetch = new Map<string, string | undefined>()
+
+        let addedCount = 0
+
         for (const entry of entries) {
-          const normalized = entry.url.replace(/\/+$/, '')
-          if (existingUrls.has(normalized)) continue
-          existingUrls.add(normalized)
-          added.push({
-            id: uid('bm'),
-            title: (entry.title || getHostname(entry.url)).slice(0, 64),
-            url: entry.url,
-            createdAt: entry.savedAt || Date.now(),
-          })
-        }
-        if (added.length > 0) {
-          set((state) => {
-            const nextBookmarks = [...added, ...state.bookmarks]
-            return {
-              bookmarks: nextBookmarks,
-              pages: syncActivePage(state, { bookmarks: nextBookmarks }),
+          const normUrl = normalizeUrlKey(entry.url)
+          if (!normUrl) continue
+          const targets: QuickSaveTarget[] =
+            entry.targets && entry.targets.length > 0 ? entry.targets : ['bookmark']
+          const pageIds =
+            entry.pageIds && entry.pageIds.length > 0 ? entry.pageIds : [state.activePageId]
+          const cleanTitle = (entry.title || getHostname(entry.url)).slice(0, 64)
+          const hasPresetIcon = Boolean(detectIconKey(entry.url))
+
+          for (const pageId of pageIds) {
+            const page = pagesById.get(pageId)
+            if (!page) continue
+
+            if (targets.includes('bookmark')) {
+              let keys = bookmarkKeysByPage.get(pageId)
+              if (!keys) {
+                keys = new Set(page.bookmarks.map((b) => normalizeUrlKey(b.url)))
+                bookmarkKeysByPage.set(pageId, keys)
+              }
+              if (!keys.has(normUrl)) {
+                keys.add(normUrl)
+                const additions = pendingBookmarks.get(pageId) ?? []
+                additions.push({
+                  id: uid('bm'),
+                  title: cleanTitle,
+                  url: entry.url,
+                  createdAt: entry.savedAt || Date.now(),
+                })
+                pendingBookmarks.set(pageId, additions)
+                addedCount++
+                if (!hasPresetIcon && !faviconsToFetch.has(normUrl)) {
+                  faviconsToFetch.set(normUrl, entry.favIconUrl)
+                }
+              }
             }
-          })
-          for (const entry of entries) {
-            const normalized = entry.url.replace(/\/+$/, '')
-            if (
-              !detectIconKey(entry.url) &&
-              added.some((b) => b.url.replace(/\/+$/, '') === normalized)
-            ) {
-              void fetchOfflineFavicon(entry.url, { preferredIconUrl: entry.favIconUrl })
+
+            if (targets.includes('dock')) {
+              let keys = dockKeysByPage.get(pageId)
+              if (!keys) {
+                keys = new Set(page.dockItems.map((d) => normalizeUrlKey(d.url)))
+                dockKeysByPage.set(pageId, keys)
+              }
+              if (!keys.has(normUrl)) {
+                keys.add(normUrl)
+                const additions = pendingDock.get(pageId) ?? []
+                additions.push({
+                  id: uid('dock'),
+                  title: cleanTitle,
+                  url: entry.url,
+                })
+                pendingDock.set(pageId, additions)
+                addedCount++
+                if (!hasPresetIcon && !faviconsToFetch.has(normUrl)) {
+                  faviconsToFetch.set(normUrl, entry.favIconUrl)
+                }
+              }
             }
           }
         }
-        return added.length
+
+        if (addedCount > 0) {
+          const nextPages = syncedPages.map((page) => {
+            const addedBm = pendingBookmarks.get(page.id)
+            const addedDock = pendingDock.get(page.id)
+            if (!addedBm && !addedDock) return page
+            return {
+              ...page,
+              ...(addedBm ? { bookmarks: [...addedBm, ...page.bookmarks] } : {}),
+              ...(addedDock ? { dockItems: [...page.dockItems, ...addedDock] } : {}),
+            }
+          })
+          const nextActive = nextPages.find((p) => p.id === state.activePageId) ?? nextPages[0]
+          set({
+            pages: nextPages,
+            bookmarks: nextActive.bookmarks,
+            dockItems: nextActive.dockItems,
+          })
+
+          for (const entry of entries) {
+            const normUrl = normalizeUrlKey(entry.url)
+            if (faviconsToFetch.has(normUrl)) {
+              const preferredIconUrl = faviconsToFetch.get(normUrl)
+              faviconsToFetch.delete(normUrl)
+              void fetchOfflineFavicon(entry.url, { preferredIconUrl })
+            }
+          }
+        }
+
+        return addedCount
       },
 
       addDockItem: (title, url, iconKey, cachedFavicon) => {
