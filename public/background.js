@@ -1,5 +1,7 @@
 const INBOX_KEY = 'inbox'
-const PAGE_META_KEY = 'pageMeta'
+const PAGE_NAMES_KEY = 'pageNames'
+const PAGE_URLS_KEY = 'pageUrls'
+const PAGE_META_KEY = 'pageMeta' // legacy fallback read only
 const ACTIVE_PAGE_KEY = 'activePageId'
 const PENDING_PICKER_KEY = 'pendingPicker'
 
@@ -59,13 +61,39 @@ function flashBadge(text, color) {
 }
 
 async function getStoredPageMeta() {
-  const data = await chrome.storage.local.get([PAGE_META_KEY, ACTIVE_PAGE_KEY])
+  const data = await chrome.storage.local.get([
+    PAGE_NAMES_KEY,
+    PAGE_URLS_KEY,
+    PAGE_META_KEY,
+    ACTIVE_PAGE_KEY,
+  ])
   const activePageId =
     typeof data[ACTIVE_PAGE_KEY] === 'string' ? data[ACTIVE_PAGE_KEY] : 'page-home'
-  const rawPages = Array.isArray(data[PAGE_META_KEY]) ? data[PAGE_META_KEY] : []
-  const pages = rawPages.filter(
-    (p) => typeof p === 'object' && p !== null && typeof p.id === 'string' && p.id.length > 0,
-  )
+
+  const rawNames = Array.isArray(data[PAGE_NAMES_KEY]) ? data[PAGE_NAMES_KEY] : null
+  const rawUrls =
+    data[PAGE_URLS_KEY] && typeof data[PAGE_URLS_KEY] === 'object' ? data[PAGE_URLS_KEY] : {}
+
+  let pages = []
+  if (rawNames && rawNames.length > 0) {
+    pages = rawNames
+      .filter((p) => typeof p === 'object' && p !== null && typeof p.id === 'string' && p.id.length > 0)
+      .map((p) => {
+        const urls = rawUrls[p.id]
+        return {
+          id: p.id,
+          name: typeof p.name === 'string' && p.name.trim() ? p.name.trim() : 'Page',
+          bookmarkUrls: Array.isArray(urls?.bookmarkUrls) ? urls.bookmarkUrls : [],
+          dockUrls: Array.isArray(urls?.dockUrls) ? urls.dockUrls : [],
+        }
+      })
+  } else {
+    const rawPages = Array.isArray(data[PAGE_META_KEY]) ? data[PAGE_META_KEY] : []
+    pages = rawPages.filter(
+      (p) => typeof p === 'object' && p !== null && typeof p.id === 'string' && p.id.length > 0,
+    )
+  }
+
   if (pages.length === 0) {
     return {
       pages: [{ id: activePageId, name: 'Home', bookmarkUrls: [], dockUrls: [] }],
@@ -314,7 +342,7 @@ chrome.runtime.onStartup.addListener(() => {
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== 'local') return
-  if (PAGE_META_KEY in changes) {
+  if (PAGE_NAMES_KEY in changes) {
     void rebuildContextMenus(false)
   }
 })
