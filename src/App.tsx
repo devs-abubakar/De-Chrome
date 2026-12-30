@@ -50,6 +50,7 @@ function App() {
 
   const [wallpaperUrl, setWallpaperUrl] = useState<string>(defaultWallpaper)
   const [posterUrl, setPosterUrl] = useState<string | null>(null)
+  const [loadedWallpaperKey, setLoadedWallpaperKey] = useState<string | null>(null)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
   const [profileEmail, setProfileEmail] = useState<string | null>(null)
   const [wallpaperVersion, setWallpaperVersion] = useState(0)
@@ -169,6 +170,9 @@ function App() {
         setPosterUrl(null)
       }
 
+      const assetCacheKey =
+        preset === 'custom' ? `custom:${kind}:${wpKey ?? 'none'}` : 'default:v2'
+
       if (avBlob) {
         const nextUrl = URL.createObjectURL(avBlob)
         if (avatarObjRef.current) URL.revokeObjectURL(avatarObjRef.current)
@@ -181,6 +185,7 @@ function App() {
         }
         setAvatarUrl(null)
       }
+      setLoadedWallpaperKey(assetCacheKey)
     }
 
     void loadAssets()
@@ -249,9 +254,11 @@ function App() {
     let cancelled = false
 
     const updateTheme = async () => {
-      if (wallpaperPreset === 'custom' && wallpaperUrl === defaultWallpaper) return
-
       const needsExtract = !extractedPalette || paletteCacheKey !== currentCacheKey
+      // Wait until loadAssets() finishes updating wallpaperUrl/posterUrl for the
+      // current key so we never extract colors from the previous wallpaper.
+      if (needsExtract && loadedWallpaperKey !== currentCacheKey) return
+
       const { buildThemeTokens, extractWallpaperPalette } = await import('./lib/themeExtractor')
 
       let palette = extractedPalette
@@ -285,6 +292,7 @@ function App() {
     hydrated,
     wallpaperUrl,
     posterUrl,
+    loadedWallpaperKey,
     wallpaperPreset,
     wallpaperKind,
     customWallpaperKey,
