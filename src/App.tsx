@@ -41,6 +41,7 @@ function App() {
   const manualAccent = useDashboardStore((s) => s.settings.manualAccent)
   const tintStrength = useDashboardStore((s) => s.settings.tintStrength)
   const themeTokens = useDashboardStore((s) => s.themeTokens)
+  const themeConfigKey = useDashboardStore((s) => s.themeConfigKey)
   const extractedPalette = useDashboardStore((s) => s.extractedPalette)
   const paletteCacheKey = useDashboardStore((s) => s.paletteCacheKey)
   const setThemeTokens = useDashboardStore((s) => s.setThemeTokens)
@@ -232,8 +233,19 @@ function App() {
       ? `custom:${wallpaperKind}:${customWallpaperKey ?? 'none'}`
       : 'default:v2'
 
+  const currentThemeConfigKey = `${currentCacheKey}|${glassMode}|${colorScheme}|${autoTheme ? '1' : '0'}|${manualAccent}|${tintStrength}`
+
   useEffect(() => {
     if (!hydrated) return
+    // Skip importing the 97 KB Material Color Utilities bundle when the exact
+    // same wallpaper + theme configuration is already cached and painted.
+    if (
+      themeConfigKey === currentThemeConfigKey &&
+      extractedPalette &&
+      paletteCacheKey === currentCacheKey
+    ) {
+      return
+    }
     let cancelled = false
 
     const updateTheme = async () => {
@@ -261,7 +273,7 @@ function App() {
         manualAccent,
         tintStrength,
       })
-      setThemeTokens(tokens)
+      setThemeTokens(tokens, currentThemeConfigKey)
       applyThemeTokens(tokens)
     }
 
@@ -277,6 +289,8 @@ function App() {
     wallpaperKind,
     customWallpaperKey,
     currentCacheKey,
+    currentThemeConfigKey,
+    themeConfigKey,
     extractedPalette,
     paletteCacheKey,
     glassMode,
