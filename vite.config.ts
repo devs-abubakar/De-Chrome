@@ -8,5 +8,11 @@ export default defineConfig({
   build: {
     // Chrome MV3 only runs on modern Chromium — skip legacy transpilation overhead
     target: 'esnext',
+    rollupOptions: {
+      input: {
+        index: 'index.html',
+        picker: 'picker.html',
+      },
+    },
   },
 })
