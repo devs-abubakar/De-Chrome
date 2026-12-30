@@ -9,8 +9,15 @@ export function SearchCenter() {
   const searchEngine = useDashboardStore((s) => s.settings.searchEngine)
 
   const inputRef = useRef<HTMLInputElement>(null)
+  const blurTimerRef = useRef<number | null>(null)
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
+
+  useEffect(() => {
+    return () => {
+      if (blurTimerRef.current !== null) window.clearTimeout(blurTimerRef.current)
+    }
+  }, [])
 
   // Only subscribe to lists when actively searching so edits never re-render idle search
   const activeQuery = focused ? query.trim().toLowerCase() : ''
@@ -113,8 +120,19 @@ export function SearchCenter() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onFocus={() => setFocused(true)}
-            onBlur={() => window.setTimeout(() => setFocused(false), 140)}
+            onFocus={() => {
+              if (blurTimerRef.current !== null) {
+                window.clearTimeout(blurTimerRef.current)
+                blurTimerRef.current = null
+              }
+              setFocused(true)
+            }}
+            onBlur={() => {
+              blurTimerRef.current = window.setTimeout(() => {
+                blurTimerRef.current = null
+                setFocused(false)
+              }, 140)
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
                 e.preventDefault()
