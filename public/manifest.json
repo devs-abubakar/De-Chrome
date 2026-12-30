@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "ReChrome",
+  "name": "reTab",
   "version": "1.0.0",
   "description": "A clean, offline-first new tab dashboard with a macOS-style dock, flip clock, tasks, bookmarks, and wallpaper-adaptive colors.",
   "icons": {
@@ -30,7 +30,7 @@
         "default": "Alt+Shift+B",
         "mac": "Alt+Shift+B"
       },
-      "description": "Quick-save the current tab to ReChrome Bookmarks"
+      "description": "Quick-save the current tab to reTab Bookmarks"
     }
   },
   "permissions": [

@@ -245,7 +245,7 @@ export function PickerApp() {
       >
         <p className="text-sm font-medium">No site selected</p>
         <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-          Right-click any webpage or link and pick &ldquo;Add to ReChrome&rdquo;.
+          Right-click any webpage or link and pick &ldquo;Add to reTab&rdquo;.
         </p>
         <button
           type="button"
@@ -275,7 +275,7 @@ export function PickerApp() {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <BookmarkSimple size={17} weight="fill" style={{ color: 'var(--primary)' }} />
-          <h1 className="text-sm font-semibold tracking-[-0.01em]">Add to ReChrome</h1>
+          <h1 className="text-sm font-semibold tracking-[-0.01em]">Add to reTab</h1>
         </div>
         <button
           type="button"

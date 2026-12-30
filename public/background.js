@@ -132,7 +132,7 @@ function rebuildContextMenus(force = false) {
 
       await createMenuItem({
         id: MENU_ROOT,
-        title: 'Add to ReChrome',
+        title: 'Add to reTab',
         contexts: CONTEXTS,
         documentUrlPatterns: HTTP_URL_PATTERNS,
       })
