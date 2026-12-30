@@ -29,6 +29,10 @@ export function getHostname(rawUrl: string): string {
   }
 }
 
+export function normalizeUrlKey(raw: string): string {
+  return raw.trim().replace(/\/+$/, '').toLowerCase()
+}
+
 export function looksLikeUrl(input: string): boolean {
   const trimmed = input.trim()
   if (!trimmed || /\s/.test(trimmed)) return false

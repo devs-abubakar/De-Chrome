@@ -132,11 +132,30 @@ export interface ProfileSettings {
   bookmarksOffset: PanelOffset
 }
 
+export type QuickSaveTarget = 'bookmark' | 'dock'
+
 export interface QuickSaveEntry {
   url: string
   title: string
   savedAt: number
   favIconUrl?: string
+  targets?: QuickSaveTarget[]
+  pageIds?: string[]
+}
+
+export interface PageMetaEntry {
+  id: string
+  name: string
+  bookmarkUrls: string[]
+  dockUrls: string[]
+}
+
+export interface PendingPickerPayload {
+  url: string
+  title: string
+  favIconUrl?: string
+  defaultTargets: QuickSaveTarget[]
+  createdAt: number
 }
 
 export interface BackupPayload {
