@@ -1,6 +1,6 @@
 import type { ColorSchemeVariant, ThemeTokens } from '../types'
 
-const THEME_CACHE_KEY = 'dechrome-theme-tokens-v3'
+const THEME_CACHE_KEY = 'waqfa-theme-tokens-v3'
 
 export const COLOR_SCHEME_OPTIONS: { value: ColorSchemeVariant; label: string }[] = [
   { value: 'tonal-spot', label: 'Tonal Spot' },

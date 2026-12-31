@@ -22,7 +22,7 @@ interface SelectProps {
 
 /**
  * Styled dropdown built on @radix-ui/react-select (shadcn/ui Select pattern),
- * adapted to De-chrome's wallpaper-reactive CSS variables.
+ * adapted to waqfa's wallpaper-reactive CSS variables.
  */
 export function Select({
   value,

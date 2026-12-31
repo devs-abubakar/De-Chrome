@@ -1,7 +1,7 @@
 {
-  "name": "retab",
+  "name": "waqfa",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,7 +16,6 @@
     "@radix-ui/react-popover": "^1.5.1",
     "@radix-ui/react-select": "^2.5.3",
     "@radix-ui/react-switch": "^1.4.8",
-    "@tailwindcss/vite": "^4.3.5",
     "idb-keyval": "^6.3.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
@@ -26,6 +25,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",

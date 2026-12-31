@@ -17,7 +17,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('reTab caught a render error:', error, info)
+    console.error('waqfa caught a render error:', error, info)
   }
 
   render() {

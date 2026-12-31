@@ -175,7 +175,7 @@ function App() {
       }
 
       const assetCacheKey =
-        preset === 'custom' ? `custom:${kind}:${wpKey ?? 'none'}` : 'default:v2'
+        preset === 'custom' ? `custom:${kind}:${wpKey ?? 'none'}` : 'default:v3'
 
       if (avBlob) {
         const nextUrl = URL.createObjectURL(avBlob)
@@ -229,7 +229,7 @@ function App() {
   const currentCacheKey =
     wallpaperPreset === 'custom'
       ? `custom:${wallpaperKind}:${customWallpaperKey ?? 'none'}`
-      : 'default:v2'
+      : 'default:v3'
 
   const currentThemeConfigKey = `${currentCacheKey}|${glassMode}|${colorScheme}|${autoTheme ? '1' : '0'}|${manualAccent}|${tintStrength}`
 

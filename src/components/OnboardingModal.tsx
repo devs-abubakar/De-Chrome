@@ -128,7 +128,7 @@ export default function OnboardingModal({
           <div className="flex items-center gap-3">
             <img
               src="./icon-128.png"
-              alt="reTab"
+              alt="waqfa"
               className="h-9 w-9 shrink-0 rounded-xl ring-1 ring-black/10"
             />
             <div>
@@ -137,11 +137,11 @@ export default function OnboardingModal({
                 className="text-[15px] font-semibold leading-tight tracking-[-0.015em]"
                 style={{ color: 'var(--text-primary)' }}
               >
-                {step === 0 ? 'Welcome to reTab' : 'A few quick shortcuts'}
+                {step === 0 ? 'Welcome to waqfa' : 'A few quick shortcuts'}
               </h2>
               <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
                 {step === 0
-                  ? 'Everything stays offline. Changes preview live behind.'
+                  ? 'Your data stays local. Changes preview live behind.'
                   : 'Save sites fast and keep separate boards.'}
               </p>
             </div>
@@ -277,7 +277,7 @@ export default function OnboardingModal({
                 <div className="min-w-0">
                   <p className="text-xs font-semibold">Right-click any site or link</p>
                   <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                    Pick <strong>Add to reTab</strong> to add to Bookmarks, Dock, or multiple
+                    Pick <strong>Add to waqfa</strong> to add to Bookmarks, Dock, or multiple
                     pages.
                   </p>
                 </div>
@@ -307,7 +307,7 @@ export default function OnboardingModal({
                     </kbd>
                   </p>
                   <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                    Or press the reTab toolbar icon to drop it into Bookmarks.
+                    Or press the waqfa toolbar icon to drop it into Bookmarks.
                   </p>
                 </div>
               </li>

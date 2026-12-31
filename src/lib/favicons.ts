@@ -73,17 +73,17 @@ export function getMonogram(title: string, url: string): string {
 // - Normalizes every fetched site logo once to a single 64x64 WebP (~1.5-4 KB,
 //   16 KB decoded RGBA bitmap) shared by both Bookmarks and Dock.
 // - Inside the Chrome extension, stores binaries in Cache API served from a
-//   deterministic same-origin URL (/__dechrome_favicon__/<host>) so multiple
+//   deterministic same-origin URL (/__waqfa_favicon__/<host>) so multiple
 //   open New Tabs share one decoded bitmap in RAM/VRAM with zero base64 bloat.
 // - Falls back to raw Blob storage in IndexedDB during local `vite dev`.
 // ---------------------------------------------------------------------------
 
-const FAVICON_CACHE_NAME = 'dechrome-favicons-v1'
-const FAVICON_URL_PREFIX = '/__dechrome_favicon__/'
-const FAVICON_META_KEY = 'dechrome-favicon-meta-v2'
-const FAVICON_PRUNE_TS_KEY = 'dechrome-favicon-prune-ts-v1'
+const FAVICON_CACHE_NAME = 'waqfa-favicons-v1'
+const FAVICON_URL_PREFIX = '/__waqfa_favicon__/'
+const FAVICON_META_KEY = 'waqfa-favicon-meta-v2'
+const FAVICON_PRUNE_TS_KEY = 'waqfa-favicon-prune-ts-v1'
 const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000 // prune at most once per day
-const LEGACY_META_KEY = 'dechrome-favicon-meta-v1'
+const LEGACY_META_KEY = 'waqfa-favicon-meta-v1'
 const LEGACY_IDB_PREFIX = 'favicon:'
 const DEV_BLOB_PREFIX = 'favicon-webp:'
 const FAVICON_TARGET_SIZE = 64

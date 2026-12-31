@@ -4,7 +4,7 @@ import { useDashboardStore } from '../../store/useDashboardStore'
 /**
  * shadcn/ui-style Toaster powered by sonner.
  * Supports stacked multi-toasts, hover expansion, and independent Undo actions,
- * styled with De-chrome's wallpaper-adaptive CSS tokens.
+ * styled with waqfa's wallpaper-adaptive CSS tokens.
  */
 export function Toaster() {
   const mode = useDashboardStore((s) => s.themeTokens.mode)
@@ -17,12 +17,12 @@ export function Toaster() {
       gap={8}
       closeButton={false}
       toastOptions={{
-        className: 'dechrome-toast glass-solid',
+        className: 'waqfa-toast glass-solid',
         duration: 4500,
         classNames: {
-          title: 'dechrome-toast-title',
-          description: 'dechrome-toast-desc',
-          actionButton: 'dechrome-toast-action',
+          title: 'waqfa-toast-title',
+          description: 'waqfa-toast-desc',
+          actionButton: 'waqfa-toast-action',
         },
       }}
     />

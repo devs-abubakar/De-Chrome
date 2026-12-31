@@ -18,7 +18,7 @@ const COLLAPSE_DELAY_MS = 160
 const SCROLL_STEP_PX = 180
 
 /**
- * Dynamic-island board/page switcher matching reTab's glass theme:
+ * Dynamic-island board/page switcher matching waqfa's glass theme:
  * - At rest: compact capsule showing [Workspace icon] [• Active Page] [›].
  * - On hover/focus: expands smoothly into a scrollable pill strip with
  *   ‹ / › navigation arrows, 16px edge fade masks, wheel/trackpad scrolling,

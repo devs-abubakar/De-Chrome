@@ -116,7 +116,7 @@ export default function ProfileContent({
       wallpaperPosterKey: isVideo ? posterKey : null,
     })
     onWallpaperChanged()
-    notify(isVideo ? 'Live wallpaper saved offline' : 'Wallpaper saved offline')
+    notify(isVideo ? 'Live wallpaper saved locally' : 'Wallpaper saved locally')
   }
 
   const handleResetWallpaper = async () => {
@@ -156,7 +156,7 @@ export default function ProfileContent({
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `retab-backup-${new Date().toISOString().slice(0, 10)}.json`
+    link.download = `waqfa-backup-${new Date().toISOString().slice(0, 10)}.json`
     link.click()
     URL.revokeObjectURL(url)
     notify('Backup exported')
@@ -287,7 +287,7 @@ export default function ProfileContent({
               style={{ color: 'var(--text-primary)' }}
             />
             <p className="truncate text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              Stored offline in IndexedDB
+              Stored locally in IndexedDB
             </p>
           </div>
         </div>
@@ -589,7 +589,7 @@ export default function ProfileContent({
           )}
         </div>
 
-        {/* Offline Data Backup */}
+        {/* Local Data Backup */}
         <div
           className="flex flex-col gap-2 border-t pt-3"
           style={{ borderColor: 'var(--border-subtle)' }}
