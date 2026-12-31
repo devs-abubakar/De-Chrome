@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "reTab",
-  "version": "1.0.1",
-  "description": "A clean, offline-first new tab dashboard with a macOS-style dock, flip clock, tasks, bookmarks, and wallpaper-adaptive colors.",
+  "name": "waqfa",
+  "version": "1.0.2",
+  "description": "Replace your new tab with a local dashboard featuring a clock, tasks, bookmarks, shortcut dock, and custom wallpaper themes.",
   "icons": {
     "16": "icon-16.png",
     "32": "icon-32.png",
@@ -30,7 +30,7 @@
         "default": "Alt+Shift+B",
         "mac": "Alt+Shift+B"
       },
-      "description": "Quick-save the current tab to reTab Bookmarks"
+      "description": "Quick-save the current tab to waqfa Bookmarks"
     }
   },
   "permissions": [

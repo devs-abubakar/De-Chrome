@@ -102,7 +102,7 @@
 /* Low-RAM / Lite Mode: removes all GPU backdrop-filter compositor surfaces */
 [data-low-ram='true'] .glass-panel,
 [data-low-ram='true'] .glass-solid,
-[data-low-ram='true'] .dechrome-toast {
+[data-low-ram='true'] .waqfa-toast {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   background: var(--surface-solid) !important;
@@ -155,7 +155,7 @@
   border-radius: 9999px;
 }
 
-/* GPU-composited macOS Dock: 0 layout reflow, 0 blur-filter passes per frame */
+/* GPU-composited shortcut Dock: 0 layout reflow, 0 blur-filter passes per frame */
 .dock-nav {
   position: relative;
   display: flex;
@@ -692,7 +692,7 @@
 }
 
 /* shadcn/sonner stacked Undo toast styling tied to wallpaper-adaptive tokens */
-.dechrome-toast {
+.waqfa-toast {
   border-radius: 0.9rem !important;
   border: 1px solid var(--border-glass) !important;
   background: var(--surface-solid) !important;
@@ -706,13 +706,13 @@
   gap: 10px !important;
 }
 
-.dechrome-toast-title {
+.waqfa-toast-title {
   font-size: 12.5px !important;
   font-weight: 600 !important;
   color: var(--text-primary) !important;
 }
 
-.dechrome-toast-desc {
+.waqfa-toast-desc {
   font-size: 11.5px !important;
   color: var(--text-muted) !important;
   max-width: 215px !important;
@@ -721,7 +721,7 @@
   white-space: nowrap !important;
 }
 
-.dechrome-toast-action {
+.waqfa-toast-action {
   background: var(--primary) !important;
   color: var(--on-primary) !important;
   border-radius: 0.55rem !important;
@@ -732,11 +732,11 @@
   transition: transform 140ms ease, opacity 140ms ease !important;
 }
 
-.dechrome-toast-action:hover {
+.waqfa-toast-action:hover {
   opacity: 0.92 !important;
 }
 
-.dechrome-toast-action:active {
+.waqfa-toast-action:active {
   transform: scale(0.95) !important;
 }
 

@@ -77,7 +77,7 @@ function computeRestingCenters(itemCount: number, size: number): number[] {
 }
 
 /**
- * 100% GPU-composited macOS-style Dock with live pointer reordering:
+ * 100% GPU-composited shortcut Dock with live pointer reordering:
  * - All hover magnification, vertical lift, horizontal neighbor parting,
  *   tooltip clearance, and glass-pill expansion animate strictly via
  *   `transform: translate3d(...) scale(...)` and `opacity` — zero layout

@@ -5,17 +5,17 @@ const PAGE_META_KEY = 'pageMeta' // legacy fallback read only
 const ACTIVE_PAGE_KEY = 'activePageId'
 const PENDING_PICKER_KEY = 'pendingPicker'
 
-const MENU_ROOT = 'dechrome-root'
-const MENU_BOOKMARKS = 'dechrome-bookmarks'
-const MENU_DOCK = 'dechrome-dock'
-const MENU_BM_PREFIX = 'dechrome-bm-page:'
-const MENU_DOCK_PREFIX = 'dechrome-dock-page:'
-const MENU_BM_SEP = 'dechrome-bm-sep'
-const MENU_DOCK_SEP = 'dechrome-dock-sep'
-const MENU_ROOT_SEP = 'dechrome-root-sep'
-const MENU_PICKER_BM = 'dechrome-picker-bookmarks'
-const MENU_PICKER_DOCK = 'dechrome-picker-dock'
-const MENU_PICKER_ROOT = 'dechrome-picker-root'
+const MENU_ROOT = 'waqfa-root'
+const MENU_BOOKMARKS = 'waqfa-bookmarks'
+const MENU_DOCK = 'waqfa-dock'
+const MENU_BM_PREFIX = 'waqfa-bm-page:'
+const MENU_DOCK_PREFIX = 'waqfa-dock-page:'
+const MENU_BM_SEP = 'waqfa-bm-sep'
+const MENU_DOCK_SEP = 'waqfa-dock-sep'
+const MENU_ROOT_SEP = 'waqfa-root-sep'
+const MENU_PICKER_BM = 'waqfa-picker-bookmarks'
+const MENU_PICKER_DOCK = 'waqfa-picker-dock'
+const MENU_PICKER_ROOT = 'waqfa-picker-root'
 
 const HTTP_URL_PATTERNS = ['http://*/*', 'https://*/*']
 const CONTEXTS = ['page', 'link']
@@ -132,7 +132,7 @@ function rebuildContextMenus(force = false) {
 
       await createMenuItem({
         id: MENU_ROOT,
-        title: 'Add to reTab',
+        title: 'Add to waqfa',
         contexts: CONTEXTS,
         documentUrlPatterns: HTTP_URL_PATTERNS,
       })
@@ -375,7 +375,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 })
 
 chrome.runtime.onMessage.addListener((message) => {
-  if (message && message.type === 'dechrome-badge' && typeof message.text === 'string') {
+  if (message && message.type === 'waqfa-badge' && typeof message.text === 'string') {
     flashBadge(message.text, typeof message.color === 'string' ? message.color : undefined)
   }
 })
@@ -394,19 +394,19 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
   if (url.origin !== self.location.origin) return
 
-  if (url.pathname === '/__dechrome_wallpaper__') {
+  if (url.pathname === '/__waqfa_wallpaper__') {
     event.respondWith(
-      caches.open('dechrome-wallpapers-v1').then(async (cache) => {
-        const cached = await cache.match('/__dechrome_wallpaper__')
+      caches.open('waqfa-wallpapers-v1').then(async (cache) => {
+        const cached = await cache.match('/__waqfa_wallpaper__')
         return cached || new Response(null, { status: 404 })
       }),
     )
     return
   }
 
-  if (url.pathname.startsWith('/__dechrome_favicon__/')) {
+  if (url.pathname.startsWith('/__waqfa_favicon__/')) {
     event.respondWith(
-      caches.open('dechrome-favicons-v1').then(async (cache) => {
+      caches.open('waqfa-favicons-v1').then(async (cache) => {
         const cached = await cache.match(url.pathname)
         return cached || new Response(null, { status: 404 })
       }),

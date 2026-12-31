@@ -55,8 +55,8 @@ export async function captureVideoPoster(videoFile: Blob, maxDimension = 1280): 
   }
 }
 
-const WALLPAPER_CACHE_NAME = 'dechrome-wallpapers-v1'
-export const WALLPAPER_CACHE_URL = '/__dechrome_wallpaper__'
+const WALLPAPER_CACHE_NAME = 'waqfa-wallpapers-v1'
+export const WALLPAPER_CACHE_URL = '/__waqfa_wallpaper__'
 
 /**
  * Mirrors the active static wallpaper blob in Cache API under a fixed same-origin URL

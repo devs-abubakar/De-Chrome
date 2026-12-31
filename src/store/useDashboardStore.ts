@@ -834,7 +834,7 @@ export const useDashboardStore = create<DashboardState>()(
       setHydrated: (value) => set({ hydrated: value }),
     }),
     {
-      name: 'dechrome-dashboard-v1',
+      name: 'waqfa-dashboard-v1',
       version: 2,
       storage: createJSONStorage(() => idbStateStorage),
       migrate: (persistedState: unknown, version: number) => {

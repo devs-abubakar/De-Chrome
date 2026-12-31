@@ -239,7 +239,7 @@ export function flashExtensionBadge(text: string, color?: string): void {
   const sendMessage = getChromeApi()?.runtime?.sendMessage
   if (!sendMessage) return
   try {
-    const maybePromise = sendMessage({ type: 'dechrome-badge', text, color })
+    const maybePromise = sendMessage({ type: 'waqfa-badge', text, color })
     if (maybePromise && typeof (maybePromise as Promise<unknown>).catch === 'function') {
       void (maybePromise as Promise<unknown>).catch(() => {})
     }
