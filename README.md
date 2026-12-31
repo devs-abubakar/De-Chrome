@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="./public/icon-128.png" alt="reTab logo" width="88" height="88" />
-  <h1>reTab</h1>
-  <p><strong>An offline-first Chrome New Tab dashboard with a GPU-composited macOS-style dock, split-flap clock, multi-page boards, tasks, bookmarks, and wallpaper-adaptive Material 3 theming.</strong></p>
+  <img src="./public/icon-128.png" alt="waqfa logo" width="88" height="88" />
+  <h1>waqfa</h1>
+  <p><strong>A local-first Chrome New Tab dashboard with a GPU-composited shortcut dock, split-flap clock, multi-page boards, tasks, bookmarks, and wallpaper-adaptive Material 3 theming.</strong></p>
 
   <p>
     <img src="https://img.shields.io/badge/Manifest-V3-27272a?style=flat-square" alt="Chrome Manifest V3" />
@@ -12,7 +12,7 @@
   </p>
 
   <p>
-    <img src="./docs/demo.gif" alt="reTab live demo" width="100%" />
+    <img src="./docs/demo.gif" alt="waqfa live demo" width="100%" />
   </p>
 </div>
 
@@ -20,7 +20,7 @@
 
 ## Overview
 
-reTab replaces the default New Tab page with a calm, customizable workspace designed to keep your daily links, boards, and focus tasks one glance away — with zero accounts, zero analytics, and zero backend servers.
+waqfa replaces the default New Tab page with a calm, customizable workspace designed to keep your daily links, boards, and focus tasks one glance away — with zero accounts, zero analytics, and zero backend servers.
 
 All state, custom wallpapers, looping live videos, avatars, and cached favicons live locally in your browser via **IndexedDB**, **`chrome.storage.local`**, and the **Cache API**.
 
@@ -61,9 +61,9 @@ All state, custom wallpapers, looping live videos, avatars, and cached favicons 
 
 | Area | What you get |
 | :--- | :--- |
-| **macOS-style Dock** | 100% GPU-composited magnification wave (`translate3d` + `scale`) with zero layout reflow, symmetrical glass-pill expansion, crisp unscaled tooltips, radial-gradient soft shadows, live pointer-capture reordering, right-click editing, and optional **Tinted dock icons**. |
+| **Shortcut Dock** | 100% GPU-composited magnification wave (`translate3d` + `scale`) with zero layout reflow, symmetrical glass-pill expansion, crisp unscaled tooltips, radial-gradient soft shadows, live pointer-capture reordering, right-click editing, and optional **Tinted dock icons**. |
 | **Multi-Page Boards** | Dynamic-island **PagesBar** switcher with separate tasks, bookmarks, and dock shortcuts per board while sharing appearance settings globally. Add, rename, duplicate, or delete boards seamlessly. |
-| **Right-Click Save & Multi-Page Picker** | Right-click any `http://` / `https://` webpage or link and pick **Add to reTab** inside the browser's native menu (preserving all default Chrome/Brave options). Add directly to **Bookmarks** or **Dock**, pick a specific page submenu when you have multiple boards, or open **Choose multiple pages…** to save to multiple boards and targets at once with duplicate prevention. |
+| **Right-Click Save & Multi-Page Picker** | Right-click any `http://` / `https://` webpage or link and pick **Add to waqfa** inside the browser's native menu (preserving all default Chrome/Brave options). Add directly to **Bookmarks** or **Dock**, pick a specific page submenu when you have multiple boards, or open **Choose multiple pages…** to save to multiple boards and targets at once with duplicate prevention. |
 | **Wallpaper-Adaptive Theming** | Powered by `@material/material-color-utilities` (`DynamicScheme` + `MaterialDynamicColors`). Choose from 7 scheme variants (`Tonal Spot`, `Content`, `Fidelity`, `Vibrant`, `Neutral`, `Monochrome`, `Expressive`), Auto / Light / Dark glass modes, surface opacity slider, live role swatch strip, or manual accent override. |
 | **Static & Live Wallpapers** | Upload images (auto-compressed to WebP) or looping **MP4 / WebM** live wallpapers with a Pause / Play toggle. Adaptive colors wait for the matching newly loaded wallpaper/poster before extracting. |
 | **CSS-3D Split-Flap Clock** | Lightweight pure-CSS 3D flip clock with crisp hinge crease, date pill, and 12-hour / 24-hour toggle. |
@@ -74,7 +74,7 @@ All state, custom wallpapers, looping live videos, avatars, and cached favicons 
 | **Centered Search Bar** | Toggleable search bar and wordmark (`Google`, `DuckDuckGo`, or `Brave`) that opens URLs directly and filters local bookmarks & tasks offline. |
 | **Stacked Undo Toasts** | Powered by `sonner`. Deleting multiple tasks, bookmarks, dock shortcuts, or pages stacks independent Undo toasts with truncated item names. |
 | **Low-RAM / Lite Mode** | Disables GPU `backdrop-filter` blur surfaces and unmounts live `<video>` playback to a lightweight WebP poster frame. |
-| **Responsive & Backup** | Single-mount responsive layout adapts cleanly from wide desktops down to phones, with full JSON **Export / Import** backup (`retab-backup-YYYY-MM-DD.json`) inside Profile. |
+| **Responsive & Backup** | Single-mount responsive layout adapts cleanly from wide desktops down to phones, with full JSON **Export / Import** backup (`waqfa-backup-YYYY-MM-DD.json`) inside Profile. |
 
 ## Keyboard & Mouse Shortcuts
 
@@ -83,7 +83,7 @@ All state, custom wallpapers, looping live videos, avatars, and cached favicons 
 | Focus search bar | `/` or `Ctrl+K` (`Cmd+K` on Mac) |
 | Clear & blur search | `Escape` |
 | Quick-save active tab to Bookmarks | `Alt+Shift+B` *(rebindable at `chrome://extensions/shortcuts`)* |
-| Save a webpage or link to Bookmarks / Dock / multiple pages | Right-click → **Add to reTab** |
+| Save a webpage or link to Bookmarks / Dock / multiple pages | Right-click → **Add to waqfa** |
 | Save / cancel inline task edit | `Enter` / `Escape` |
 | Reset dragged Tasks or Bookmarks position | Double-click the panel header |
 | Edit dock shortcut or bookmark | Right-click the item |
@@ -122,7 +122,7 @@ npm run build
 2. Click **Load unpacked** and select the **`dist/`** folder.
 3. Open a new tab.
 
-After rebuilding, click the reload icon on the **reTab** card in `chrome://extensions` so the browser picks up updated bundles, manifest permissions, and service worker changes.
+After rebuilding, click the reload icon on the **waqfa** card in `chrome://extensions` so the browser picks up updated bundles, manifest permissions, and service worker changes.
 
 ### Package for the Chrome Web Store
 
@@ -134,20 +134,20 @@ Zip the **contents** of `dist/` (so `manifest.json` is at the root of the `.zip`
 
 ## Permissions & Privacy
 
-reTab collects **zero analytics**, uses **no account/identity permissions**, and talks to **no developer-operated backend servers**.
+waqfa collects **zero analytics**, uses **no account/identity permissions**, and talks to **no developer-operated backend servers**.
 
 | Permission | Purpose |
 | :--- | :--- |
 | `activeTab` | Reads the active tab's URL and title only when you trigger quick-save or the right-click menu. |
 | `storage` | Syncs the quick-save inbox, lightweight page names/URLs, and picker state between `background.js` and extension pages via `chrome.storage.local`. |
-| `contextMenus` | Adds the **Add to reTab** submenu to the browser's native right-click menu on `http://` and `https://` pages and links. |
+| `contextMenus` | Adds the **Add to waqfa** submenu to the browser's native right-click menu on `http://` and `https://` pages and links. |
 | `favicon` | Fetches site icons via Chrome's local `/_favicon/` API and caches normalized WebP icons in the Cache API. |
 | `https://icons.duckduckgo.com/*` | Optional online host fallback used only when a saved bookmark/dock site's icon is missing or smaller than `32 px` from Chrome's local `/_favicon/` endpoint. |
 
 ## Project Structure
 
 ```text
-dechrome/
+waqfa/
 ├── docs/
 │   ├── demo.gif                 # README hero demo animation
 │   └── *.webp                   # README & store showcase graphics
